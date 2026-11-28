@@ -17,7 +17,7 @@
 //   คลิก / แตะ / Enter / Space → กรอบ "ปักค้าง" ใต้ปุ่ม จนกว่าจะแตะที่อื่น กด Esc หรือเลื่อนจอ
 // เหตุผล: บนมือถือไม่มี hover เลย และคนใช้คีย์บอร์ดต้องเปิดอ่านได้โดยไม่ต้องมีเมาส์ (ตรวจ UI ข้อ D3)
 
-import { esc } from './helpers';
+import { esc, selectPickerOpen } from './helpers';
 import { icon } from './icons';
 
 let tipEl: HTMLElement | null = null;
@@ -254,6 +254,9 @@ export function bindInfoTips(): void {
     const wasPinned = pinned;
     const btn = curTarget as HTMLElement;
     hideInfoTip();
+    // แผง dropdown เปิดค้างอยู่ด้วย (ช่องที่มี title เด้งกรอบตอนชี้) → ซ่อนกรอบแต่ห้าม preventDefault
+    // ไม่งั้นเบราว์เซอร์ไม่ปิดแผง ต้องกด Esc 2 ครั้ง (DAT-93 ผู้ตรวจจับได้ 28 พ.ย.) · ตัวจัดการ Esc อื่นเช็ค selectPickerOpen เองอยู่แล้ว
+    if (selectPickerOpen()) return;
     e.preventDefault();
     if (wasPinned && btn && typeof btn.focus === 'function' && btn.isConnected) btn.focus();
   }, true);

@@ -8,7 +8,7 @@
 
 import {
   serverCall, dataEpoch, failEpoch, esc, relTime, openModal, closeTopModal as closeTopModalLayer, modalCloseBtn, thaiDateShort,
-  floaterIsOpen, closeTopFloater, stateHtml, clearF5Cache, isLatestCall,
+  floaterIsOpen, closeTopFloater, stateHtml, clearF5Cache, isLatestCall, selectPickerOpen, initSelectWidths,
 } from '@/lib/ui/helpers';
 import { icon, statusPill, ICON_FOR, type StatusKind } from '@/lib/ui/icons';
 import { hideChartTip } from '@/lib/ui/charts';
@@ -898,8 +898,9 @@ const App = {
     syncNavBtnState();
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
-      // ตัวอื่นใช้ Esc ครั้งนี้ไปแล้ว (กรอบอธิบาย ⓘ / ปฏิทินเลือกวัน) — ไม่ปิดหน้าต่างซ้อนตามไปอีกชั้น
-      if (e.defaultPrevented || infoTipOpen()) return;
+      // ตัวอื่นใช้ Esc ครั้งนี้ไปแล้ว (กรอบอธิบาย ⓘ / ปฏิทินเลือกวัน) หรือแผง dropdown เปิดอยู่
+      // (เบราว์เซอร์ปิดแผงเอง) — ไม่ปิดหน้าต่างซ้อนตามไปอีกชั้น
+      if (e.defaultPrevented || infoTipOpen() || selectPickerOpen()) return;
       // Esc ปิดทีละชั้นจากบนสุด: หน้าต่าง → ลิ้นชักเมนู
       if (modalOpen()) { closeTopModal(); return; }
       setNavOpen(false);
@@ -922,6 +923,7 @@ const App = {
     if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
     setTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
     bindInfoTips(); // tooltip กรอบอธิบายสูตร + ปุ่ม ⓘ — ผูกครั้งเดียว ครอบทุก view
+    initSelectWidths(); // dropdown แบบแต่งเอง: ล็อกความกว้างเท่าตัวเลือกยาวสุด (DAT-93) — ผูกครั้งเดียว ครอบทุก view
     watchTables();  // ตารางบนมือถือ → การ์ดต่อแถว (ติดป้ายอัตโนมัติทุกครั้งที่ view วาดใหม่)
     watchPressed(); // ชิปตัวกรอง .filter-btn → aria-pressed ตาม .active
     bindHistory();  // # ต่อหน้า + ปุ่มย้อนกลับ

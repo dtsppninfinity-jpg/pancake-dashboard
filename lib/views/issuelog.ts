@@ -650,7 +650,8 @@ function openEditor(container: HTMLElement, e: Entry | null): void {
       '<button type="button" class="btn modal-close">ยกเลิก</button>' +
       '<button type="button" class="btn primary" id="il-e-save">' + icon('check', { size: 16 }) + (isNew ? 'บันทึก' : 'บันทึกการแก้ไข') + '</button>' +
     '</div>',
-    { cls: 'il-modal', onClose: () => { if (!done) keepDraft(); } },
+    // ปิดได้เฉพาะ ✕ / ยกเลิก — คลิกพลาดข้างนอกแล้วฟอร์มหาย (พีสั่ง 28 พ.ย. 69)
+    { cls: 'il-modal', lockClose: true, onClose: () => { if (!done) keepDraft(); } },
   );
 
   // จับช่องไว้ตั้งแต่ตอนเปิด — ตอน onClose หน้าต่างถูกถอดออกจากหน้าแล้ว แต่ช่องที่จับไว้ยังอ่านค่าได้

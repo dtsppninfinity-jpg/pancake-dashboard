@@ -654,7 +654,7 @@ export function stateHtml(
  * ⚠️ #modal-root ต้องว่างสนิทตอนไม่มีหน้าต่าง — หลายหน้าเช็ค modalRoot.innerHTML เพื่อรู้ว่ามีหน้าต่างเปิดอยู่
  * เหตุการณ์ 'pn:modal' (detail.open, detail.depth) ยิงที่ document ทุกครั้งที่เปิด/ปิด — ให้ตัวจัดการปุ่มย้อนกลับ (F3) ใช้ */
 
-interface ModalLayer { overlay: HTMLElement; opener: HTMLElement | null; onClose?: () => void }
+interface ModalLayer { overlay: HTMLElement; opener: HTMLElement | null; onClose?: () => void; lock?: boolean }
 let layers_: ModalLayer[] = [];
 let mdlSeq_ = 0;
 let modalKeysBound_ = false;
@@ -667,6 +667,12 @@ export interface ModalOpts {
   role?: 'dialog' | 'alertdialog';
   /** เรียกเมื่อหน้าต่างนี้ถูกปิด (ไม่ว่าทางไหน: ปุ่มปิด / ฉากหลัง / Esc / ลาก / ถูกหน้าต่างใหม่แทนที่) */
   onClose?: () => void;
+  /**
+   * ปิดได้เฉพาะปุ่มปิด (✕ มุมบน / "ยกเลิก") — คลิกฉากหลัง ลากแผ่นลง หรือกด Esc แล้วหน้าต่างไม่หาย
+   * แค่ขยับเตือนเบา ๆ ให้รู้ว่ากดโดนแล้ว · ใช้กับฟอร์มที่พิมพ์ยาว (พีสั่ง 28 พ.ย. 69: คลิกพลาดข้างนอกแล้วฟอร์มหาย)
+   * ปุ่มย้อนกลับของมือถือยังปิดได้ — ถ้ากันไว้ ปุ่มย้อนกลับจะพาออกจากหน้าแทน แย่กว่า
+   */
+  lockClose?: boolean;
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), ' +
@@ -708,6 +714,77 @@ export function closeTopFloater(): void {
   const c = floaters_[floaters_.length - 1];
   if (c) c();
   floaterClosed(c);   // เผื่อตัวปิดไม่ได้แจ้งกลับ — ไม่งั้นค้างนับว่าเปิดตลอด
+}
+
+/**
+ * dropdown แบบแต่งเอง (CSS appearance: base-select · DAT-93) กำลังกางแผงรายการอยู่ไหม
+ * Esc ครั้งแรกต้องปิดแค่แผงรายการ — ตัวจัดการ Esc ของหน้าต่าง/หัวเว็บต้องปล่อยผ่าน และห้าม preventDefault
+ * (preventDefault ทำให้เบราว์เซอร์ไม่ปิดแผงให้) · เบราว์เซอร์ที่ไม่รู้จัก :open โยน error → ถือว่าไม่มี
+ * (dropdown แบบเดิมของเครื่องรับปุ่มเองอยู่แล้ว หน้าเว็บไม่เห็น Esc)
+ */
+export function selectPickerOpen(): boolean {
+  try { return !!document.querySelector('select:open'); } catch (e) { return false; }
+}
+
+/* ---------- ความกว้างช่องเลือก (DAT-93) ----------
+   dropdown แบบแต่งเอง (CSS appearance: base-select) กว้างตาม "ตัวที่เลือกอยู่" ไม่ใช่ตัวยาวสุดแบบของเดิม
+   (ลองแล้ว field-sizing: fixed ไม่ช่วย) → เลือกค่าแล้วช่องหด/ยืด ดันของข้าง ๆ ขยับ
+   เช่น ตัวกรอง "ยูนิต: ทุกยูนิต" → "U3" หดเกือบครึ่ง ช่องค้นหาข้าง ๆ ยืดตาม
+   คืนพฤติกรรมเดิม: วัดตัวเลือกที่ยาวที่สุดด้วย canvas (ไม่ต้องรอวาด ช่องที่ซ่อนอยู่ก็วัดได้) แล้วตั้งเป็นตัวแปร --sel-w
+   CSS เป็นคนเลือกว่าช่องไหนใช้ (width: var(--sel-w, auto) เฉพาะแถบเครื่องมือ/ปุ่มท้ายการ์ด/ตัวกรอง — ดู globals.css)
+   ⚠️ ไม่ตั้ง min-width ตรง ๆ: min-width ชนะ max-width ทำให้เพดานที่ตั้งใจไว้ (ตัวกรองเพจ 190px) พัง
+      และ min(…, 100%) ใช้ไม่ได้ในกล่องที่กว้างตามของข้างใน (ผู้ตรวจจับได้ทั้งคู่ 28 พ.ย.)
+   ⚠️ ไม่ตั้ง width ให้ทุกช่อง: ช่องในฟอร์ม (.adm-field) ยืดเต็มคอลัมน์เพราะ width: auto — ตั้งแล้วจะหด
+   เบราว์เซอร์ที่ไม่รองรับ base-select ไม่ทำอะไร — ตัวแปรไม่มีค่า CSS ตกไปที่ auto = แบบเดิมของเครื่อง */
+let selCtx_: CanvasRenderingContext2D | null = null;
+const SEL_ICON_PX = 16;   // ขนาด ::picker-icon ใน globals.css
+
+function lockSelectWidth_(sel: HTMLSelectElement): void {
+  const cs = getComputedStyle(sel);
+  if (cs.appearance !== 'base-select') return;
+  if (!selCtx_) selCtx_ = document.createElement('canvas').getContext('2d');
+  if (!selCtx_) return;
+  selCtx_.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  let w = 0;
+  for (let i = 0; i < sel.options.length; i++) {
+    const o = sel.options[i];
+    w = Math.max(w, selCtx_.measureText(o.label || o.text).width);
+  }
+  const px = (v: string) => parseFloat(v) || 0;
+  const extra = px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth) +
+    SEL_ICON_PX + (px(cs.columnGap) || 8);
+  sel.style.setProperty('--sel-w', Math.ceil(w + extra + 2) + 'px');
+}
+
+/** ผูกครั้งเดียวตอนเปิดเว็บ — วัดทุกช่องเลือกที่มีอยู่ และที่ถูกวาดเพิ่มทีหลัง (view วาด innerHTML ใหม่ทั้งก้อนบ่อย) */
+export function initSelectWidths(): void {
+  try { if (!CSS.supports('appearance', 'base-select')) return; } catch (e) { return; }
+  const all = () => document.querySelectorAll('select.input').forEach((s) => lockSelectWidth_(s as HTMLSelectElement));
+  let pending: Set<Element> | null = null;
+  const flush = () => {
+    const set = pending; pending = null;
+    if (!set) return;
+    set.forEach((n) => {
+      if (!n.isConnected) return;
+      if (n.matches('select.input')) lockSelectWidth_(n as HTMLSelectElement);
+      else n.querySelectorAll('select.input').forEach((s) => lockSelectWidth_(s as HTMLSelectElement));
+    });
+  };
+  new MutationObserver((recs) => {
+    recs.forEach((r) => {
+      // ตัวเลือกในช่องถูกเปลี่ยน (เติม option ใหม่) → วัดช่องนั้นใหม่ทั้งช่อง
+      const t = r.target as Element;
+      const sel = t.nodeType === 1 && t.closest ? t.closest('select.input') : null;
+      if (sel) { (pending || (pending = new Set())).add(sel); return; }
+      r.addedNodes.forEach((n) => { if (n.nodeType === 1) (pending || (pending = new Set())).add(n as Element); });
+    });
+    if (pending) requestAnimationFrame(flush);
+  }).observe(document.body, { childList: true, subtree: true });
+  all();
+  // ฟอนต์ไทยโหลดเสร็จทีหลัง → วัดใหม่ด้วยฟอนต์จริง · จอข้ามเกณฑ์ 900px ตัวหนังสือในช่องเปลี่ยนขนาด (16 ↔ 13px)
+  try { document.fonts.ready.then(all); } catch (e) { /* เบราว์เซอร์เก่า */ }
+  let t: ReturnType<typeof setTimeout> | null = null;
+  window.addEventListener('resize', () => { if (t) clearTimeout(t); t = setTimeout(all, 300); });
 }
 
 /** มีหน้าต่างเปิดอยู่ไหม */
@@ -785,9 +862,11 @@ function bindModalKeys_(): void {
     if (!layers_.length) return;
     if (!isModalOpen()) { layers_ = []; return; }     // มีโค้ดล้าง #modal-root เองโดยไม่ผ่าน closeModal
     if (e.key === 'Escape') {
-      // ตัวอื่นจัดการ Esc ไปแล้ว (กรอบคำอธิบาย) หรือปฏิทินเลือกวันเปิดอยู่ → ปิดแค่ตัวนั้น หน้าต่างยังอยู่
-      if (e.defaultPrevented || dpCtx_) return;
-      e.preventDefault();
+      // ตัวอื่นจัดการ Esc ไปแล้ว (กรอบคำอธิบาย) หรือปฏิทินเลือกวัน/แผง dropdown เปิดอยู่ → ปิดแค่ตัวนั้น หน้าต่างยังอยู่
+      if (e.defaultPrevented || dpCtx_ || selectPickerOpen()) return;
+      e.preventDefault();   // บอกตัวจัดการ Esc ของหัวเว็บ (app-core) ว่าครั้งนี้ใช้ไปแล้ว — รวมกรณีหน้าต่างล็อกด้วย
+      const top = layers_[layers_.length - 1];
+      if (top && top.lock) { nudgeModal_(top.overlay); return; }
       closeTopModal();
     } else if (e.key === 'Tab') {
       trapTab_(e);
@@ -807,9 +886,11 @@ function mountLayer_(html: string, opts: ModalOpts, stacked: boolean): HTMLEleme
   modal.innerHTML = html;
   overlay.appendChild(modal);
 
+  const lock = !!opts.lockClose;
+  if (lock) overlay.setAttribute('data-lock-close', '');
   let layer: ModalLayer;
   if (stacked) {
-    layer = { overlay, opener, onClose: opts.onClose };
+    layer = { overlay, opener, onClose: opts.onClose, lock };
     root.appendChild(overlay);
     layers_.push(layer);
   } else {
@@ -820,13 +901,14 @@ function mountLayer_(html: string, opts: ModalOpts, stacked: boolean): HTMLEleme
     root.innerHTML = '';
     old.forEach((l) => { try { if (l.onClose) l.onClose(); } catch (e) { console.error(e); } });
     root.appendChild(overlay);
-    layer = { overlay, opener: baseOpener, onClose: opts.onClose };
+    layer = { overlay, opener: baseOpener, onClose: opts.onClose, lock };
     layers_ = [layer];
   }
   const closeThis = () => closeLayer_(layer);
 
   overlay.addEventListener('click', (e) => {
-    if (e.target === e.currentTarget) closeThis();
+    if (e.target !== e.currentTarget) return;
+    if (lock) nudgeModal_(overlay); else closeThis();
   });
   normalizeCloseBtns_(overlay);
   // ต้อง querySelectorAll — modal ส่วนใหญ่มีปุ่มปิด 2 ตัว (✕ มุมบน + "ยกเลิก" ท้ายฟอร์ม)
@@ -838,6 +920,16 @@ function mountLayer_(html: string, opts: ModalOpts, stacked: boolean): HTMLEleme
   focusInto_(modal);
   emitModal_();
   return overlay;
+}
+
+/** หน้าต่างที่ล็อกไว้ (lockClose) โดนคลิกฉากหลัง/กด Esc — ขยับเบา ๆ ให้รู้ว่ากดโดนแล้วแต่ต้องปิดด้วยปุ่ม */
+function nudgeModal_(overlay: HTMLElement): void {
+  const m = overlay.querySelector('.modal') as HTMLElement | null;
+  if (!m || typeof m.animate !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // ⚠️ ใช้ Web Animations ไม่ใช่สลับ class — แผ่นล่างบนมือถือมี animation: sheet-up อยู่แล้ว
+  //    class ใหม่ทับ animation เดิม พอถอด class แผ่นเล่น sheet-up ซ้ำ (หล่นลงแล้วเลื่อนขึ้นใหม่ · ผู้ตรวจจับได้ 28 พ.ย.)
+  //    scale แยกจาก transform จึงไม่ชนกับ translateY ของการลากแผ่น
+  m.animate([{ scale: '1' }, { scale: '1.015', offset: 0.4 }, { scale: '1' }], { duration: 260, easing: 'ease-out' });
 }
 
 /** ปิดชั้นหน้าต่างชั้นเดียว (ชั้นล่างสุด = ปิดทั้งหมด) */
@@ -905,6 +997,8 @@ function bindSheetDrag_(overlay: HTMLElement, closeFn: () => void): void {
   overlay.addEventListener('pointerdown', function (e) {
     // จอ ≥600 โมดัลเป็นกล่องลอยกลางจอ ไม่ใช่แผ่น จึงไม่มีอะไรให้ลาก
     if (window.matchMedia('(min-width: 600px)').matches) return;
+    // หน้าต่างที่ปิดได้เฉพาะปุ่ม (lockClose) — ลากลงไม่ปิด (ขีดจับก็ซ่อนไว้ใน CSS)
+    if (overlay.hasAttribute('data-lock-close')) return;
     const tgt = e.target as Element | null;
     if (!tgt || !tgt.closest || !tgt.closest('.modal-head')) return;
     if (tgt.closest('button, a, input, select')) return;

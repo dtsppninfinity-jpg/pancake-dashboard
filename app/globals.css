@@ -1753,7 +1753,7 @@ a.btn-mini { text-decoration: none; display: inline-block; }
 /* ⚠️ ตัวหนังสือ 16px (ตามกฎ select.input) บนจอสัมผัส — ต่ำกว่านี้ iPhone/iPad ซูมทั้งหน้าตอนแตะ ต้องถ่างนิ้วออกทุกครั้ง
    หดเหลือ 11px เฉพาะจอคอมที่ใช้เมาส์ (รีวิวมือถือ 27 ก.ย. 69) */
 .admin-actions .ad-status-sel {
-  width: auto; padding: var(--sp-1) var(--sp-2); border-radius: 8px;
+  width: var(--sel-w, auto); padding: var(--sp-1) var(--sp-2); border-radius: 8px;
 }
 @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
   .admin-actions .ad-status-sel { font-size: var(--fs-1); }
@@ -3712,7 +3712,7 @@ table.tbl.ca-media-tbl.tbl-scroll-x tr:hover td:first-child {
 @media (min-width: 900px) {
   /* จอคอม: ช่องเลือกเพจกลับไปอยู่ขวาของหัวข้อ บรรทัดเดียวกัน */
   .ca-media-card > .card-head > .card-actions { flex: 0 1 auto; max-width: 480px; }
-  .ca-media-pick { width: auto; }
+  .ca-media-pick { width: var(--sel-w, auto); }
   .ca-mblock { width: 280px; }
   .ca-mrank { display: block; }
   .ca-media-tbl .ca-thumb.ca-mthumb { width: 44px; height: 44px; }
@@ -4098,7 +4098,7 @@ table.tbl.ca-media-tbl.tbl-scroll-x tr:hover td:first-child {
   #view-admins .adm-filt-btn { display: none; }
   #view-admins .adm-filt-more,
   #view-admins .adm-filters.open .adm-filt-more { display: contents; }
-  #view-admins .adm-filt-more .input { width: auto; }
+  #view-admins .adm-filt-more .input { width: var(--sel-w, auto); }
   #view-admins .adm-search { flex: 0 1 220px; }
   .adm-src > summary { min-height: 0; }
 
@@ -4226,7 +4226,7 @@ table.tbl.ca-media-tbl.tbl-scroll-x tr:hover td:first-child {
 .pf-age-n, .pf-stop { white-space: nowrap; }
 
 /* การ์ดตีกลับรายคน: ตัวเลือกเดือน/กลุ่ม + ปุ่มดาวน์โหลดอยู่ขวาของหัวการ์ด */
-#view-profit .card-actions select.input { width: auto; min-width: 0; }
+#view-profit .card-actions select.input { width: var(--sel-w, auto); min-width: 0; }
 /* ตาราง ~90 คนต่อเดือน — กล่องเลื่อนในตัว สูงไม่เกินครึ่งจอ หัวตารางค้างอยู่บนสุดของกล่อง */
 /* มือถือ (<600): ไม่มีกล่องเลื่อนซ้อน (เดิมกล่องครึ่งจอดูดนิ้วตอนปัดเลื่อนหน้า) — ตัดเหลือ 10 คนแรก + ปุ่มดูทั้งหมด แทน */
 .pf-ret-cut #pf-ret-body > tr:nth-child(n+11):not(.tbl-total) { display: none; }
@@ -4743,7 +4743,7 @@ span.us-field-err[hidden], span.um-field-err[hidden] { display: none; }
   .il-frow, .il-fpanel, .il-fpanel[hidden] { display: contents; }
   /* .btn ที่มีไอคอนโดนกฎจัดไอคอน (2 คลาส) สั่ง inline-flex — ต้องเขียน 2 คลาสถึงจะซ่อนได้ */
   .btn.il-ftoggle { display: none; }
-  .il-fpanel .il-sel { width: auto; max-width: 220px; }
+  .il-fpanel .il-sel { width: var(--sel-w, auto); max-width: 220px; }
   .il-search { order: 2; flex: 1 1 220px; min-width: 200px; }
   .il-fpanel .il-mine { order: 3; }
   .il-fpanel .il-clear { order: 4; }
@@ -4765,3 +4765,94 @@ span.us-field-err[hidden], span.um-field-err[hidden] { display: none; }
   .il-ev { min-height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) { .card.il-card.il-flash { animation: none; } }
+
+/* =====================================================================
+   ช่องเลือก (select) เข้าธีม — พีสั่ง 28 พ.ย. 69 (DAT-93)
+   เดิมกดเปิดแล้วได้รายการของ Windows (พื้นเทา แถบน้ำเงิน) ไม่เข้ากับเว็บ
+   appearance: base-select เปิดให้แต่งแผงรายการ (::picker(select)) ด้วย CSS — Chrome/Edge 135+ และ Chrome บน Android
+   เบราว์เซอร์ที่ยังไม่รองรับ (Safari/Firefox) ข้ามทั้งก้อน ได้ dropdown แบบเดิมของเครื่อง ใช้งานได้เหมือนเดิม
+   ไม่แตะ JS: ค่า เหตุการณ์ change คีย์บอร์ด และโปรแกรมอ่านจอ ยังเป็นของเบราว์เซอร์ทั้งหมด
+   หน้าตาแผงยืมจากของลอยอื่นในเว็บ (ปฏิทิน .dp-pop / --shadow-pop) ให้ดูเป็นชุดเดียวกัน
+   ===================================================================== */
+@supports (appearance: base-select) {
+  select.input,
+  select.input::picker(select) { appearance: base-select; }
+
+  select.input { align-items: center; gap: var(--sp-2); cursor: pointer; text-align: start; }
+  select.input:hover:not(:disabled) { border-color: var(--primary); }
+  select.input:open { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+  select.input:disabled { opacity: .55; cursor: not-allowed; }
+  /* จอคอม: แบบแต่งเองเตี้ยกว่าของเดิม 4px (38 กับ 42) จนขอบล่างไม่ตรงช่องวันที่/ช่องค้นหาข้าง ๆ — คืนเป็น 42
+     ยกเว้นช่องเลือกสถานะตัวเล็กในแถวแอดมิน (ตั้งใจให้เตี้ย) · จอแคบใช้กฎ 44px ของ .input เดิมอยู่แล้ว */
+  @media (min-width: 900px) {
+    select.input:not(.ad-status-sel) { min-block-size: 42px; }
+  }
+
+  /* ความกว้างคงที่เท่าตัวเลือกยาวสุด (--sel-w วัดใน initSelectWidths) — แบบแต่งเองกว้างตามตัวที่เลือกอยู่
+     เลือกค่าแล้วช่องหด/ยืดดันของข้าง ๆ · ใช้เฉพาะช่องที่วางแบบไม่ยืด (แถบเครื่องมือ/ปุ่มท้ายการ์ด/ตัวกรอง)
+     ⚠️ ห้ามตั้งให้ทุก select: ช่องในฟอร์ม (.adm-field) ยืดเต็มคอลัมน์ได้เพราะ width: auto — ตั้งแล้วหด
+     ช่องที่มีกฎ width: auto ของตัวเองอยู่แล้ว (ตัวกรองบันทึกแก้ปัญหา กำไร แอดมิน รูปแอด) แก้ที่กฎนั้นเป็น var(--sel-w, auto) */
+  .tb-filters select.input, .tb-range select.input, .card-actions select.input,
+  .ca-rank-pick select.input, .ca-sel-inline select.input { width: var(--sel-w, auto); }
+
+  /* ลูกศรท้ายช่อง: chevron เส้นบางแบบไอคอนอื่นในเว็บ หมุนกลับหัวตอนเปิด */
+  select.input::picker-icon {
+    content: ''; display: block; flex: none; width: 16px; height: 16px; margin-inline-start: auto;
+    background-color: var(--text-3);
+    mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>") center / 16px 16px no-repeat;
+    transition: rotate .15s ease;
+  }
+  select.input:open::picker-icon { rotate: 180deg; background-color: var(--primary-ink); }
+
+  /* แผงรายการ */
+  select.input::picker(select) {
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: var(--shadow-pop);
+    padding: var(--sp-1);
+    margin-block: 6px;
+    max-block-size: min(20rem, 60dvh);
+    max-inline-size: min(26rem, calc(100vw - 2 * var(--sp-4)));
+    overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  select.input option {
+    gap: var(--sp-2); min-block-size: 36px;
+    padding: var(--sp-2) var(--sp-3); border-radius: 8px;
+    font-size: max(var(--fs-4), 1em); color: var(--text); line-height: 1.4;
+    white-space: normal; overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  select.input option:hover { background: var(--surface-2); }
+  /* ตัวที่โฟกัสจากคีย์บอร์ด: พื้น + เส้นในบาง 1px (เส้น 2px เดิมดูหนาเกินตอนทับตัวที่เลือกอยู่) */
+  select.input option:focus-visible { background: var(--surface-2); outline: none; box-shadow: inset 0 0 0 1px var(--primary); }
+  select.input option:checked { background: var(--primary-soft); color: var(--primary-ink); font-weight: 600; }
+  /* เครื่องหมายถูกของตัวที่เลือกอยู่ ย้ายไปท้ายบรรทัด */
+  select.input option::checkmark { order: 1; margin-inline-start: auto; color: var(--primary-ink); }
+  select.input option:disabled { opacity: .45; cursor: not-allowed; }
+  /* หัวกลุ่ม (optgroup) เช่น กลุ่มระดับสิทธิ์ในหน้าบัญชีผู้ใช้ */
+  select.input optgroup { padding-block-start: var(--sp-1); font-size: var(--fs-2); font-weight: 700; color: var(--text-3); }
+  select.input optgroup option { font-weight: 400; }
+  select.input optgroup + optgroup { border-top: 1px solid var(--border); margin-top: var(--sp-1); }
+
+  /* จอสัมผัส: แถวสูงพอให้นิ้ว */
+  @media (pointer: coarse) {
+    select.input option { min-block-size: 44px; }
+  }
+
+  /* เปิด-ปิดนุ่ม ๆ (ปิดตามค่าตั้ง "ลดการเคลื่อนไหว" ของเครื่อง) */
+  @media (prefers-reduced-motion: no-preference) {
+    select.input::picker(select) {
+      transition: opacity .14s ease, translate .14s ease, overlay .14s allow-discrete, display .14s allow-discrete;
+    }
+    select.input:not(:open)::picker(select) { opacity: 0; translate: 0 -4px; }
+    @starting-style { select.input:open::picker(select) { opacity: 0; translate: 0 -4px; } }
+  }
+}
+
+/* ---- หน้าต่างที่ปิดได้เฉพาะปุ่ม ✕ / ยกเลิก (openModal lockClose — พีสั่ง 28 พ.ย. 69) ----
+   คลิกข้างนอก/กด Esc แล้วหน้าต่างไม่หาย แค่ขยับเบา ๆ (nudgeModal_ ใน lib/ui/helpers.ts ใช้ Web Animations
+   ไม่ใช้ class — class ทับ animation: sheet-up ของแผ่นล่าง แล้วแผ่นเล่นเลื่อนขึ้นซ้ำ) */
+/* แผ่นล่างที่ลากปิดไม่ได้ ไม่ต้องมีขีดจับ/เคอร์เซอร์มือจับ — ของที่หน้าตาลากได้แต่ลากไม่ได้ แย่กว่าไม่มี */
+.modal-overlay[data-lock-close] .modal-head { cursor: default; }
+.modal-overlay[data-lock-close] .modal-head::before { content: none; }
