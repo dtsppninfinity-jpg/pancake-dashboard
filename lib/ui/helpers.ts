@@ -60,6 +60,9 @@ function isReadOnlyCall_(fn: string, params: any, body: string): boolean {
   if (fn === 'apiScoreConfig' || fn === 'apiUMap') return body === '{}';
   if (fn === 'apiUsers') return !!params && params.action === 'list';
   if (fn === 'apiAdminCom') return !params || !params.action;
+  // บันทึกแก้ปัญหา: การเพิ่ม/แก้/ลบกระทบแค่หน้าของมันเอง (ซึ่งดึงใหม่เองหลังบันทึก) — ไม่นับเป็น "ข้อมูลเปลี่ยน"
+  // ไม่งั้นบันทึกเรื่องเดียวแล้วกลับไปหน้ายอดขาย/โฆษณา = ดึงหน้าหนักๆ นั้นใหม่ทั้งหน้าโดยไม่จำเป็น (เปลืองโควตา)
+  if (fn === 'apiIssueLog') return true;
   return false;
 }
 

@@ -1,12 +1,12 @@
 import { headers } from 'next/headers';
 import DashboardClient from './DashboardClient';
-import { canView, ROLE_LABEL, type Role } from '@/lib/auth-session';
+import { canView, canCallApi, ROLE_LABEL, type Role } from '@/lib/auth-session';
 import { icon, ICON_FOR } from '@/lib/ui/icons';
 import { logoMark } from '@/lib/ui/helpers';
 import { FIRST_CALLS } from '@/lib/ui/first-calls';
 import {
   dashboardSkel, salesSkel, adminsSkel, adminperfSkel, umapSkel, contentadsSkel, unitperfSkel,
-  kpiSkel, profitSkel, reportSkel, meSkel, usersSkel,
+  kpiSkel, profitSkel, reportSkel, meSkel, usersSkel, issuelogSkel,
 } from '@/lib/ui/skeletons';
 
 /** โครงร่างรอข้อมูลของแต่ละหน้า — วาดของหน้าแรกมาจาก server เลย (ไม่ต้องรอ JS ~0.3-2 วิ ก่อนเห็นอะไร)
@@ -14,7 +14,7 @@ import {
 const SKEL: Record<string, () => string> = {
   dashboard: dashboardSkel, sales: salesSkel, admins: adminsSkel, adminperf: adminperfSkel, umap: umapSkel,
   contentads: contentadsSkel, unitperf: unitperfSkel, kpi: kpiSkel, profit: profitSkel, report: reportSkel,
-  me: meSkel, users: usersSkel,
+  me: meSkel, users: usersSkel, issuelog: issuelogSkel,
 };
 
 /**
@@ -114,6 +114,9 @@ const NAV_ADMIN: NavItem[] = [
     sub: 'คะแนน KPI ของหัวหน้า รองหัวหน้า และแอดมิน', tip: 'หัวหน้า • รอง • แอดมิน • ท็อปเซล' },
   { view: 'umap', icon: ICON_FOR.umap, title: 'จับคู่ยูนิต',
     sub: 'แอดมินและเพจแต่ละตัวอยู่ยูนิตไหน', tip: 'แอดมินอยู่ยูนิตไหน • จับคู่' },
+  // ทุกระดับสิทธิ์เห็นเมนูนี้ — ฝ่ายขายเพิ่ม/แก้ได้ ฝ่ายอื่น (CT-FB / Graphic / ADS) เห็นเมนูนี้เมนูเดียวและดูอย่างเดียว
+  { view: 'issuelog', icon: ICON_FOR.issuelog, title: 'บันทึกแก้ปัญหา',
+    sub: 'ฝ่ายขายจดว่าแต่ละวันเจอปัญหาอะไร แก้ยังไง และประสานงานกับฝ่ายไหน', tip: 'ปัญหาที่เจอ • วิธีแก้ • ประสานงานกับใคร' },
 ];
 const NAV_ME: NavItem[] = [
   { view: 'me', icon: ICON_FOR.me, title: 'ผลงานของฉัน',
@@ -159,7 +162,9 @@ export default async function Page() {
       <script dangerouslySetInnerHTML={{ __html: themeInit }} />
       <style dangerouslySetInnerHTML={{ __html: bootCss }} />
       <script dangerouslySetInnerHTML={{ __html: prefetchInit(ordered.map((it) => it.view), firstView) }} />
-      <div id="app" data-role={role} data-first-view={firstView}>
+      {/* data-sync = สิทธิ์นี้ดูสถานะความสดของข้อมูลบนหัวเว็บได้ไหม (ฝ่ายที่เห็นแค่บันทึกแก้ปัญหา = ไม่) */}
+      <div id="app" data-role={role} data-first-view={firstView}
+        data-sync={canCallApi(role, 'apiBootstrap') ? '1' : '0'}>
         {/* ฉากหลังทึบตอนเปิดเมนูบนมือถือ — กดแล้วปิดเมนู */}
         <div id="nav-backdrop" className="nav-backdrop"></div>
 

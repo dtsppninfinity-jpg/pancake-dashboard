@@ -17,7 +17,7 @@ import { bindInfoTips, hideInfoTip, infoTipOpen } from '@/lib/ui/infotip';
 import { preloadView, type ViewModule } from '@/lib/ui/view-loaders';
 import {
   dashboardSkel, salesSkel, adminsSkel, adminperfSkel, umapSkel, contentadsSkel, unitperfSkel,
-  kpiSkel, profitSkel, reportSkel, meSkel, usersSkel,
+  kpiSkel, profitSkel, reportSkel, meSkel, usersSkel, issuelogSkel,
 } from '@/lib/ui/skeletons';
 
 /* ---------------- types ---------------- */
@@ -170,7 +170,7 @@ const Views: Record<string, ViewModule> = {};
 const VIEW_SKEL: Record<string, () => string> = {
   dashboard: dashboardSkel, sales: salesSkel, admins: adminsSkel, adminperf: adminperfSkel, umap: umapSkel,
   contentads: contentadsSkel, unitperf: unitperfSkel, kpi: kpiSkel, profit: profitSkel, report: reportSkel,
-  me: meSkel, users: usersSkel,
+  me: meSkel, users: usersSkel, issuelog: issuelogSkel,
 };
 
 /** โหลดก้อนโค้ดของหน้า (ครั้งเดียวต่อหน้า) แล้วผูกเข้า Views */
@@ -211,6 +211,7 @@ const VIEW_META: Record<string, { title: string; sub: string }> = {
   umap:       { title: 'จับคู่ยูนิต', sub: 'แอดมินและเพจแต่ละตัวอยู่ยูนิตไหน' },
   me:         { title: 'ผลงานของฉัน', sub: 'ยอดขาย KPI และอันดับของคุณ' },
   users:      { title: 'บัญชีผู้ใช้', sub: 'บัญชีเข้าใช้งานเว็บ และระดับสิทธิ์ของแต่ละคน' },
+  issuelog:   { title: 'บันทึกแก้ปัญหา', sub: 'ฝ่ายขายจดว่าแต่ละวันเจอปัญหาอะไร แก้ยังไง และประสานงานกับฝ่ายไหน' },
 };
 
 /** ชื่อเว็บต่อท้ายชื่อแท็บเบราว์เซอร์ — ประวัติย้อนกลับ (กดค้างปุ่ม back) จะได้เห็นชื่อหน้าแทนชื่อเว็บซ้ำๆ */
@@ -367,6 +368,13 @@ function applyNavBadges(): void {
     else if (b.soft > 0) setNavBadge(view, b.soft, 'soft', b.softTip);
     else setNavBadge(view, 0);
   });
+}
+
+/** สิทธิ์นี้ดูสถานะความสดของข้อมูลได้ไหม (page.tsx ใส่ data-sync ตาม canCallApi(role, 'apiBootstrap'))
+ *  ฝ่ายอื่นที่เห็นแค่บันทึกแก้ปัญหา (CT-FB / Graphic / ADS) ไม่มีสิทธิ์ — ไม่ยิงเลย ป้ายบนหัวเว็บว่างไว้
+ *  (ยิงไปก็ได้ 403 แล้วป้ายขึ้น "รอข้อมูล" ค้าง ซึ่งไม่เกี่ยวกับหน้าที่เขาดูอยู่) */
+function syncAllowed_(): boolean {
+  return document.getElementById('app')?.getAttribute('data-sync') !== '0';
 }
 
 /** ดึงจำนวนเรื่องมาแปะแท็บ ยอดขาย / โฆษณา — เงียบเมื่อพลาด (badge ไม่ใช่ของสำคัญพอให้เด้ง error) */
@@ -929,10 +937,12 @@ const App = {
     // สถานะความสดบนหัวเว็บ + ตัวเลขบนแท็บ ยอดขาย / โฆษณา — ยิงตามหลังหน้าแรก ~1.2 วิ
     // เดิมยิงพร้อมกัน 3 คำขอตอนเปิดเว็บ สองตัวนี้ (sync_log 2,500 แถว + ค่าแอด 7 วัน) แย่งฐานกับข้อมูลหน้าแรกที่ผู้ใช้กำลังรอ
     setTimeout(function () {
-      serverCall<Bootstrap>('apiBootstrap').then(function (b) {
-        self.state.bootstrap = b;
-        self.renderSyncInfo(b);
-      }).catch(function () { self.renderSyncInfo(null); });
+      if (syncAllowed_()) {
+        serverCall<Bootstrap>('apiBootstrap').then(function (b) {
+          self.state.bootstrap = b;
+          self.renderSyncInfo(b);
+        }).catch(function () { self.renderSyncInfo(null); });
+      }
       refreshNavBadges();
     }, 1200);
     // ก้อนโค้ดของหน้าอื่นตามหลังอีกนิด (หลังคำขอข้างบน) — ถึงตอนกดเมนูก็โหลดเสร็จแล้ว
@@ -946,6 +956,7 @@ const App = {
       if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT' || ae.tagName === 'TEXTAREA')) return;
       self.loadView(self.state.view, false);
       refreshNavBadges();
+      if (!syncAllowed_()) return;
       serverCall<Bootstrap>('apiBootstrap').then(function (b) {
         self.state.bootstrap = b;
         self.renderSyncInfo(b);

@@ -33,7 +33,7 @@ interface AdminOpt { id: string; name: string; email: string; hasAccount: boolea
 interface UsersData {
   users?: UserRow[];
   admins?: AdminOpt[];
-  roles?: { key: string; label: string }[];
+  roles?: { key: string; label: string; group?: string }[];
   me?: { username: string; role: string };
   error?: string;
 }
@@ -74,8 +74,10 @@ function summaryHtml(d: UsersData): string {
   return '<div class="pg-summary">' +
     '<div class="pgs-item"><b>' + fmtNum(u.length) + '</b><span>บัญชีทั้งหมด</span></div>' +
     '<div class="pgs-item"><b>' + fmtNum(n('superadmin')) + '</b><span>ผู้ดูแลระบบ</span></div>' +
-    '<div class="pgs-item"><b>' + fmtNum(n('exec')) + '</b><span>ระดับบริหาร</span></div>' +
+    '<div class="pgs-item"><b>' + fmtNum(n('exec')) + '</b><span>CEO</span></div>' +
+    '<div class="pgs-item"><b>' + fmtNum(n('head_admin') + n('deputy_admin')) + '</b><span>Head / Deputy admin</span></div>' +
     '<div class="pgs-item"><b>' + fmtNum(n('admin')) + '</b><span>ระดับแอดมิน</span></div>' +
+    '<div class="pgs-item"><b>' + fmtNum(n('ct_fb') + n('graphic') + n('ads')) + '</b><span>CT-FB / Graphic / ADS</span></div>' +
     '<div class="pgs-item' + (off ? ' warn' : '') + '"><b>' + fmtNum(off) + '</b><span>ระงับอยู่</span></div>' +
     '</div>';
 }
@@ -133,7 +135,8 @@ function bodyHtml(d: UsersData): string {
       // C3 หัวการ์ด: หัวข้อซ้าย ปุ่มขวา — ปุ่มหลัก (ม่วงทึบ) มีปุ่มเดียวในส่วนนี้
       '<div class="card-head">' +
         '<h3 class="card-title">บัญชีผู้ใช้งาน' +
-          infoTip('ระดับแอดมิน = เห็นเฉพาะผลงานของตัวเอง • ระดับบริหาร = เห็นทุกหน้า • ผู้ดูแลระบบ = เห็นทุกหน้าและจัดการผู้ใช้ได้', 'ระดับสิทธิ์') +
+          infoTip('ระดับแอดมิน (ฝ่ายขาย) = เห็นผลงานของตัวเอง และเพิ่มบันทึกแก้ปัญหาได้ • CEO / Head admin / Deputy admin = เห็นทุกหน้า' +
+            ' • CT-FB / Graphic / ADS = ดูบันทึกแก้ปัญหาอย่างเดียว • ผู้ดูแลระบบ = เห็นทุกหน้าและจัดการผู้ใช้ได้', 'ระดับสิทธิ์') +
         '</h3>' +
         '<div class="card-actions">' +
           '<button type="button" class="btn" id="us-bulk" title="สร้างบัญชีให้แอดมินที่ยังไม่มี">' + icon(ICON_FOR.admins) + 'สร้างยกชุดจากแอดมิน' +
@@ -219,6 +222,25 @@ function serverErrField(msg: string, isNew: boolean): string {
   return 'us-f-form';
 }
 
+/** ตัวเลือกระดับสิทธิ์ จัดกลุ่มตามที่เห็นได้ (เห็นทุกหน้า / ฝ่ายขาย / ดูบันทึกแก้ปัญหาอย่างเดียว) — ไม่มี group = รายการเรียบ */
+function roleOptions(roles: { key: string; label: string; group?: string }[], selected: string): string {
+  const opt = (r: { key: string; label: string }) =>
+    '<option value="' + esc(r.key) + '"' + (selected === r.key ? ' selected' : '') + '>' + esc(r.label) + '</option>';
+  let html = '';
+  let cur: string | null = null;
+  roles.forEach((r) => {
+    const g = r.group || '';
+    if (g !== cur) {
+      if (cur) html += '</optgroup>';
+      if (g) html += '<optgroup label="' + esc(g) + '">';
+      cur = g;
+    }
+    html += opt(r);
+  });
+  if (cur) html += '</optgroup>';
+  return html;
+}
+
 function openEditor(container: HTMLElement, d: UsersData, user: UserRow | null): void {
   const isNew = !user;
   const roles = d.roles || [{ key: 'admin', label: 'ระดับแอดมิน' }];
@@ -236,8 +258,7 @@ function openEditor(container: HTMLElement, d: UsersData, user: UserRow | null):
       '<label class="adm-field"><span>ชื่อที่แสดง</span>' +
         '<input class="input" id="us-f-name" value="' + esc(user ? user.name : '') + '"></label>' +
       '<label class="adm-field"><span>ระดับสิทธิ์</span><select class="input" id="us-f-role">' +
-        roles.map((r) => '<option value="' + esc(r.key) + '"' +
-          ((user ? user.role : newRole) === r.key ? ' selected' : '') + '>' + esc(r.label) + '</option>').join('') +
+        roleOptions(roles, user ? user.role : newRole) +
       '</select>' + fieldErrSlot('us-f-role') + '</label>' +
       '<label class="adm-field"><span>ผูกกับแอดมิน (จำเป็นสำหรับระดับแอดมิน)</span>' +
         '<select class="input" id="us-f-admin">' + adminOptions(d, user ? String(user.admin_user_id || '') : '') + '</select>' +

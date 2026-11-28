@@ -359,6 +359,7 @@ export const ICON_FOR = {
   // เมนู
   dashboard: 'layout-dashboard', sales: 'chart-column', contentads: 'megaphone', profit: 'wallet', unitperf: 'target',
   report: 'file-chart-column', admins: 'users', adminperf: 'trophy', kpi: 'gauge', umap: 'network', me: 'user-round', users: 'shield',
+  issuelog: 'notebook-pen',
   // หัวเว็บ/ระบบ
   menu: 'menu', themeLight: 'sun', themeDark: 'moon', refresh: 'refresh-cw', logout: 'log-out',
   // ปุ่ม

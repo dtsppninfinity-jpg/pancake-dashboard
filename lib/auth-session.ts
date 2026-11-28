@@ -12,7 +12,11 @@
 export const SESSION_COOKIE = 'pn_sess';
 export const SESSION_DAYS = 7;
 
-export type Role = 'superadmin' | 'exec' | 'admin';
+// head_admin / deputy_admin = เห็นทุกหน้าเหมือน exec · ct_fb / graphic / ads = ดูหน้าบันทึกแก้ปัญหาอย่างเดียว
+// (เพิ่ม 27 พ.ย. 69 — ค่าที่ยอมรับต้องตรงกับ app_users_role_chk ใน db/migrations/2026-11-27-issue-logs.sql)
+export type Role =
+  | 'superadmin' | 'exec' | 'admin'
+  | 'head_admin' | 'deputy_admin' | 'ct_fb' | 'graphic' | 'ads';
 
 export interface Session {
   u: string;   // username
@@ -99,17 +103,33 @@ export async function verifySession(
 
 /* ---------------- สิทธิ์ ---------------- */
 
+// exec เดิมชื่อ "ระดับบริหาร" — พีให้เปลี่ยนชื่อที่โชว์เป็น CEO (27 พ.ย. 69) สิทธิ์เหมือนเดิม ค่าในฐานข้อมูลยังเป็น 'exec'
 export const ROLE_LABEL: Record<Role, string> = {
   superadmin: 'ผู้ดูแลระบบ',
-  exec: 'ระดับบริหาร',
+  exec: 'CEO',
+  head_admin: 'Head admin',
+  deputy_admin: 'Deputy admin',
   admin: 'ระดับแอดมิน',
+  ct_fb: 'CT-FB',
+  graphic: 'Graphic',
+  ads: 'ADS',
 };
 
-/** หน้าที่แต่ละ role เปิดได้ — 'me' = หน้าผลงานของฉัน (เฉพาะ role=admin) */
+/** ทุกหน้าที่ CEO เห็น — Head admin / Deputy admin ได้ชุดเดียวกัน */
+const EXEC_VIEWS = ['dashboard', 'sales', 'contentads', 'profit', 'unitperf', 'report', 'admins', 'adminperf', 'kpi', 'umap', 'issuelog'];
+/** ฝ่ายอื่นที่ดูบันทึกแก้ปัญหาอย่างเดียว */
+const ISSUELOG_ONLY = ['issuelog'];
+
+/** หน้าที่แต่ละ role เปิดได้ — 'me' = หน้าผลงานของฉัน (เฉพาะ role=admin) · 'issuelog' = บันทึกแก้ปัญหา */
 export const ROLE_VIEWS: Record<Role, string[]> = {
-  superadmin: ['dashboard', 'sales', 'contentads', 'profit', 'unitperf', 'report', 'admins', 'adminperf', 'kpi', 'umap', 'users'],
-  exec: ['dashboard', 'sales', 'contentads', 'profit', 'unitperf', 'report', 'admins', 'adminperf', 'kpi', 'umap'],
-  admin: ['me'],
+  superadmin: [...EXEC_VIEWS, 'users'],
+  exec: EXEC_VIEWS,
+  head_admin: EXEC_VIEWS,
+  deputy_admin: EXEC_VIEWS,
+  admin: ['me', 'issuelog'],
+  ct_fb: ISSUELOG_ONLY,
+  graphic: ISSUELOG_ONLY,
+  ads: ISSUELOG_ONLY,
 };
 
 export function canView(role: Role | undefined | null, view: string): boolean {
@@ -118,16 +138,29 @@ export function canView(role: Role | undefined | null, view: string): boolean {
 }
 
 /** API ที่แต่ละ role เรียกได้ (ชื่อตรงกับโฟลเดอร์ app/api/<fn>) */
+const EXEC_APIS = [
+  'apiBootstrap', 'apiDashboard', 'apiSales', 'apiContentAds', 'apiAdmins', 'apiAdminPerf',
+  'apiAdminSettings', 'apiAppSettings', 'apiScoreConfig', 'apiUMap', 'apiMe', 'apiKpi', 'apiAdminCom', 'apiProfit',
+  'apiReport', 'apiPageMedia', 'apiNavBadges', 'apiUnitPerf', 'apiRoasCard', 'apiIssueLog',
+];
+// ฝ่ายอื่นเรียกได้แค่ apiIssueLog — ใครแก้/ลบได้ตัดสินซ้ำใน lib/api/issuelog.ts (ดูอย่างเดียว = เรียกได้แต่ list)
+// ไม่ให้ apiBootstrap: ตัวนั้นคืนรายชื่อเพจทั้งหมด ซึ่งหน้านี้ไม่ใช้ (app-core ข้ามการเรียกให้เองเมื่อไม่มีสิทธิ์)
+const ISSUELOG_APIS = ['apiIssueLog'];
 const API_BY_ROLE: Record<Role, string[]> = {
   superadmin: ['*'],
-  exec: [
-    'apiBootstrap', 'apiDashboard', 'apiSales', 'apiContentAds', 'apiAdmins', 'apiAdminPerf',
-    'apiAdminSettings', 'apiAppSettings', 'apiScoreConfig', 'apiUMap', 'apiMe', 'apiKpi', 'apiAdminCom', 'apiProfit',
-    'apiReport', 'apiPageMedia', 'apiNavBadges', 'apiUnitPerf', 'apiRoasCard',
-  ],
+  exec: EXEC_APIS,
+  head_admin: EXEC_APIS,
+  deputy_admin: EXEC_APIS,
   // แอดมินเห็นเฉพาะของตัวเอง — apiMe คืนข้อมูลที่ scope ด้วย admin_user_id จาก session แล้ว
-  admin: ['apiBootstrap', 'apiMe'],
+  admin: ['apiBootstrap', 'apiMe', 'apiIssueLog'],
+  ct_fb: ISSUELOG_APIS,
+  graphic: ISSUELOG_APIS,
+  ads: ISSUELOG_APIS,
 };
+
+/** ใครเพิ่มบันทึกแก้ปัญหาได้ · ใครแก้/ลบได้ทุกบันทึก (ที่เหลือในกลุ่มแรก = แก้/ลบได้แค่ของตัวเอง) */
+export const ISSUELOG_WRITE_ROLES: Role[] = ['superadmin', 'exec', 'head_admin', 'deputy_admin', 'admin'];
+export const ISSUELOG_EDIT_ALL_ROLES: Role[] = ['superadmin', 'exec', 'head_admin', 'deputy_admin'];
 
 export function canCallApi(role: Role | undefined | null, fn: string): boolean {
   if (!role) return false;

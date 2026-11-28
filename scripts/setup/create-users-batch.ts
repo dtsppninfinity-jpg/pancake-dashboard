@@ -5,11 +5,13 @@
 //
 // อ่านรายชื่อจากไฟล์ JSON ที่ส่งมาทาง argv (ไม่ hard-code รหัสไว้ในโค้ด — ไฟล์นี้ขึ้น git)
 //   npx tsx scripts/setup/create-users-batch.ts users.json
-// รูปแบบไฟล์: [{ "username": "...", "password": "...", "role": "exec", "name": "...",
+// รูปแบบไฟล์: [{ "username": "...", "password": "...", "role": "exec" (หรือ head_admin / deputy_admin / admin / ct_fb / graphic / ads), "name": "...",
 //               "adminUserId": "..." (เฉพาะ role=admin) }]
 import '../../lib/env';
 import { supabase } from '../../lib/supabase';
 import { hashPassword } from '../../lib/auth';
+// role ที่รับได้ = ทุกตัวใน ROLE_LABEL (superadmin / exec / head_admin / deputy_admin / admin / ct_fb / graphic / ads)
+import { ROLE_LABEL } from '../../lib/auth-session';
 import { readFileSync } from 'fs';
 
 type Row = { username: string; password: string; role: string; name?: string; adminUserId?: string };
@@ -28,7 +30,7 @@ async function main() {
     if (!/^[a-z0-9._-]{3,32}$/.test(username)) { console.log(`  ⚠ ${r.username}: username ไม่ผ่านเกณฑ์`); continue; }
     if (taken.has(username)) { console.log(`  • ${username}: มีอยู่แล้ว — ข้าม`); continue; }
     if (String(r.password || '').length < 8) { console.log(`  ⚠ ${username}: รหัสสั้นกว่า 8 ตัว`); continue; }
-    if (['superadmin', 'exec', 'admin'].indexOf(r.role) < 0) { console.log(`  ⚠ ${username}: role ไม่ถูกต้อง`); continue; }
+    if (!Object.prototype.hasOwnProperty.call(ROLE_LABEL, r.role)) { console.log(`  ⚠ ${username}: role ไม่ถูกต้อง`); continue; }
     if (r.role === 'admin' && !r.adminUserId) { console.log(`  ⚠ ${username}: role=admin ต้องผูก adminUserId`); continue; }
 
     const { error } = await supabase.from('app_users').insert({

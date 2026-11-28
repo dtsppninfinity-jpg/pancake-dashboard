@@ -25,4 +25,5 @@ export const FIRST_CALLS: Record<string, Array<[string, unknown]>> = {
   kpi: [['apiKpi', { month: 0 }]],
   umap: [['apiUMap', {}]],
   users: [['apiUsers', { action: 'list' }]],
+  issuelog: [['apiIssueLog', { action: 'list', preset: 'today', from: '', to: '' }]],      // views/issuelog.ts fetchAndRender
 };

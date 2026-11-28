@@ -2,7 +2,7 @@
 //
 // ใช้:
 //   npx tsx scripts/setup/seed-users.ts                     → สร้าง superadmin (ถ้ายังไม่มี)
-//   npx tsx scripts/setup/seed-users.ts --exec ชื่อ:username → เพิ่มบัญชีระดับบริหาร
+//   npx tsx scripts/setup/seed-users.ts --exec ชื่อ:username → เพิ่มบัญชี CEO (exec)
 //   npx tsx scripts/setup/seed-users.ts --admins            → สร้างบัญชีให้แอดมินทุกคนในตาราง admins
 //   npx tsx scripts/setup/seed-users.ts --admins --csv out.csv
 //
@@ -79,7 +79,7 @@ async function main() {
     console.log('• superadmin มีอยู่แล้ว — ข้าม');
   }
 
-  // 2) ระดับบริหาร: --exec "ชื่อ:username"
+  // 2) CEO (exec): --exec "ชื่อ:username"
   const execArg = valOf('--exec');
   if (execArg) {
     const [name, uname] = execArg.split(':');
@@ -87,7 +87,7 @@ async function main() {
     if (!u || taken.has(u)) {
       console.log(`• ข้าม exec "${execArg}" (username ว่างหรือซ้ำ)`);
     } else {
-      console.log(`▶ สร้างบัญชีระดับบริหาร ${u}`);
+      console.log(`▶ สร้างบัญชี CEO (exec) ${u}`);
       created.push(...(await createUsers([{ username: u, name: name || u, role: 'exec' }], true)));
       taken.add(u);
     }

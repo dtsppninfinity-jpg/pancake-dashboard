@@ -53,6 +53,7 @@
   --ni-dashboard: #60a5fa; --ni-sales: #fb923c; --ni-contentads: #f87171; --ni-profit: #4ade80;
   --ni-unitperf: #f472b6; --ni-report: #22d3ee; --ni-admins: #818cf8; --ni-adminperf: #facc15;
   --ni-kpi: #c084fc; --ni-umap: #a3e635; --ni-me: #7dd3fc; --ni-users: #94a3b8;
+  --ni-issuelog: #2dd4bf;   /* บันทึกแก้ปัญหา — เขียวอมฟ้า ไม่ซ้ำเมนูอื่น */
   /* ป้ายอันดับ 1-2-3 (lib/ui/icons.ts rankBadge) — พื้นสีเหรียญ + เลขสีเข้ม */
   --rank1-bg: #f5b301; --rank1-fg: #1f1600;
   --rank2-bg: #c3ccd6; --rank2-fg: #1b2233;
@@ -467,6 +468,7 @@ table.tbl .kpi-subnum { white-space: normal; } /* ในตารางให้
 .nav-item[data-view="umap"]       { --ni: var(--ni-umap); }
 .nav-item[data-view="me"]         { --ni: var(--ni-me); }
 .nav-item[data-view="users"]      { --ni: var(--ni-users); }
+.nav-item[data-view="issuelog"]   { --ni: var(--ni-issuelog); }
 .nav-texts { display: flex; flex-direction: column; line-height: 1.25; }
 .nav-label-sub { font-size: var(--fs-1); color: var(--sb-sub); }
 .sidebar-footer { padding: var(--sp-3) var(--sp-4); font-size: var(--fs-1); opacity: .8; }
@@ -4588,3 +4590,178 @@ span.us-field-err[hidden], span.um-field-err[hidden] { display: none; }
 
 /* ความสูงหัวเว็บจอ ≥900 (padding ใหญ่ขึ้น) — ของที่ติดใต้หัวเว็บ (หัวตาราง / แถบกำลังจับคู่ / แถบแอดมิน) ใช้ค่านี้ */
 @media (min-width: 900px) { :root { --topbar-h: 84px; } }
+
+/* ============================================================
+   บันทึกแก้ปัญหา (lib/views/issuelog.ts) — คลาส il-* · แบบที่พีอนุมัติ 27 พ.ย. 69
+   MOBILE FIRST: ตัวกรองพับในแผง · การ์ดโชว์แค่ "ปัญหาที่เจอ" + บรรทัดย่อแนวทาง (กดอ่านทั้งหมดถึงกาง)
+   ≥600 ตัวกรองเรียงแถวเดียว · ≥900 การ์ดแบ่ง 3 ช่อง ปัญหา / แนวทาง / รายละเอียด
+   ============================================================ */
+#view-issuelog .il-tb { margin-bottom: var(--sp-3); }
+.il-ro {
+  display: none; align-items: center; gap: 6px; white-space: nowrap;
+  padding: var(--sp-1) var(--sp-3); border-radius: 99px;
+  background: var(--track); color: var(--text-2); font-size: var(--fs-2); font-weight: 600;
+}
+.il-note {
+  display: flex; align-items: flex-start; gap: var(--sp-2);
+  margin: 0 0 var(--sp-3); font-size: var(--fs-3); line-height: 1.6; color: var(--text-2);
+}
+.il-note > .ic { margin-top: 3px; color: var(--text-3); }
+
+/* ---- ตัวกรอง ---- */
+.il-filters { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.il-frow { display: flex; align-items: center; gap: var(--sp-2); }
+.il-search { flex: 1 1 auto; }
+.il-fpanel {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2);
+  padding: var(--sp-3); border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
+}
+.il-fpanel[hidden] { display: none; }
+.il-fpanel .il-sel { width: 100%; }
+.il-fpanel .il-mine, .il-fpanel .il-clear { justify-self: start; }
+.btn-mini.il-clear[hidden] { display: none; }
+
+/* ---- กล่องสรุป 3 สถานะ (กดเพื่อกรอง) ---- */
+.il-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.il-bx {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; min-height: 44px;
+  padding: var(--sp-2) var(--sp-3); text-align: left; font: inherit; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+}
+.il-bx:hover { border-color: var(--primary); }
+.il-bx[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary), var(--shadow); }
+.il-bx-k {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  font-size: var(--fs-2); font-weight: 600; color: var(--text-2); line-height: 1.4;
+}
+.il-bx-k > .ic { color: var(--text-3); }
+.il-bx-n { font-size: var(--fs-7); font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.il-bx-n small { font-size: var(--fs-2); font-weight: 500; color: var(--text-3); }
+.il-bx-sub { display: none; font-size: var(--fs-2); color: var(--text-3); line-height: 1.4; }
+
+/* ---- เรื่องที่ยังไม่เสร็จจากก่อนช่วงที่เลือก ---- */
+.il-stale {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: 12px;
+  background: var(--amber-soft); color: var(--amber-ink);
+}
+.il-stale-t { flex: 1 1 200px; min-width: 0; font-size: var(--fs-3); font-weight: 600; line-height: 1.5; }
+.btn-mini.il-stale-btn {
+  background: var(--surface); color: var(--amber-ink);
+  border-color: color-mix(in srgb, var(--amber-ink) 40%, transparent);
+}
+.btn-mini.il-stale-btn:hover { border-color: var(--amber-ink); }
+.il-hint { margin: 0 0 var(--sp-3); }
+
+/* ---- กลุ่มรายวัน + การ์ด ---- */
+.il-groups { display: flex; flex-direction: column; gap: var(--sp-5); }
+.il-group { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.il-list { display: flex; flex-direction: column; gap: var(--sp-3); }
+.il-ghead {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3);
+  padding: var(--sp-1) 2px var(--sp-2); border-bottom: 1px solid var(--border);
+}
+.il-gtitle { margin: 0; font-size: var(--fs-4); font-weight: 700; line-height: 1.4; color: var(--text-2); }
+.il-gcount { font-size: var(--fs-2); color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.card.il-card { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); }
+.il-head { display: flex; align-items: flex-start; gap: var(--sp-2) var(--sp-3); }
+.il-hl { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); }
+/* ยูนิต = หัวการ์ด ตัวใหญ่หนา (พีให้เด่นกว่าแบบแรก) — เป็น h3 ให้โปรแกรมอ่านหน้าจอกระโดดทีละบันทึกได้ */
+.card.il-card .il-unit {
+  margin: 0; font-size: var(--fs-6); font-weight: 700; line-height: 1.3; letter-spacing: .4px; color: var(--text);
+}
+.il-sep { width: 1px; height: 18px; flex: none; background: var(--border); }
+.il-by { font-size: var(--fs-4); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.il-time { font-size: var(--fs-2); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.il-stp { flex: none; margin-top: 2px; }
+.il-body {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3);
+  padding-top: var(--sp-3); border-top: 1px solid var(--row-line);
+}
+.il-fld { min-width: 0; }
+.il-k { margin-bottom: var(--sp-1); font-size: var(--fs-2); font-weight: 600; color: var(--text-3); }
+.il-v { font-size: var(--fs-4); line-height: 1.6; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.il-v.il-empty { font-size: var(--fs-3); color: var(--text-3); }
+/* มือถือตอนพับ: ซ่อนแนวทาง/รายละเอียด เหลือบรรทัดย่อแนวทาง 1 บรรทัด */
+.il-fld-x { display: none; }
+.il-card.is-open .il-fld-x { display: block; }
+.il-prev { font-size: var(--fs-3); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.il-prev > span { color: var(--text-3); font-weight: 600; }
+.il-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.il-foot .il-k { margin: 0; }
+.il-none { font-size: var(--fs-2); color: var(--text-3); }
+.il-spacer { flex: 1 1 auto; }
+.il-ev {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+  padding: var(--sp-1) var(--sp-3); border-radius: 99px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--blue-ink); font-size: var(--fs-3); font-weight: 600; text-decoration: none;
+}
+.il-ev:hover { border-color: var(--blue); }
+.card.il-emptycard .state { padding-top: var(--sp-5); padding-bottom: var(--sp-5); }
+/* เรื่องที่เพิ่งบันทึก — กรอบม่วงจางหายใน 1.6 วิ ให้รู้ว่ามันไปอยู่ตรงไหนของรายการ */
+.card.il-card.il-flash { animation: il-flash 1.6s ease-out; }
+@keyframes il-flash { from { box-shadow: 0 0 0 3px var(--primary), var(--shadow); } to { box-shadow: var(--shadow); } }
+
+/* ---- ฟอร์มเพิ่ม/แก้ ---- */
+.il-mh { min-width: 0; }
+.il-mh-sub { margin-top: 2px; font-size: var(--fs-2); line-height: 1.5; color: var(--text-3); }
+.il-mh-sub b { color: var(--text-2); }
+.il-draft { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); margin: 0 0 var(--sp-2); }
+.il-draft-msg { flex: 1 1 16rem; min-width: 0; }
+.il-draft .btn-mini { flex: none; }
+.hint-box.il-draft-warn { border-left-color: var(--amber); color: var(--text); }
+.il-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); margin: var(--sp-2) 0 var(--sp-1); }
+.il-row2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+.il-help { font-size: var(--fs-2); line-height: 1.5; color: var(--text-3); }
+.il-req { color: var(--red); }
+.il-opt { font-weight: 500; color: var(--text-3); }
+.il-ta { width: 100%; min-height: 72px; resize: vertical; font-family: inherit; line-height: 1.6; }
+.il-url { width: 100%; }
+.il-form .input[aria-invalid="true"] { border-color: var(--red); }
+.il-fs { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.il-fs > legend { padding: 0; margin-bottom: var(--sp-2); font-size: var(--fs-2); font-weight: 600; color: var(--text-3); }
+.il-coord { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.il-seg {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1); padding: var(--sp-1);
+  border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border);
+}
+.il-seg-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
+  border: 0; border-radius: 9px; background: transparent; color: var(--text-2);
+  font: inherit; font-size: var(--fs-3); font-weight: 600;
+}
+.il-seg-btn[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow); }
+.il-seg-doing[aria-pressed="true"] { color: var(--amber-ink); }
+.il-seg-done[aria-pressed="true"] { color: var(--green-ink); }
+#il-e-form-err { margin-top: 0; }
+
+@media (min-width: 600px) {
+  .il-ro { display: inline-flex; }
+  /* ตัวกรองกางเรียงแถวเดียว: ยูนิต / ประสานงาน / ผู้บันทึก → ช่องค้นหา → ชิปของฉัน → ล้าง */
+  .il-filters { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .il-frow, .il-fpanel, .il-fpanel[hidden] { display: contents; }
+  /* .btn ที่มีไอคอนโดนกฎจัดไอคอน (2 คลาส) สั่ง inline-flex — ต้องเขียน 2 คลาสถึงจะซ่อนได้ */
+  .btn.il-ftoggle { display: none; }
+  .il-fpanel .il-sel { width: auto; max-width: 220px; }
+  .il-search { order: 2; flex: 1 1 220px; min-width: 200px; }
+  .il-fpanel .il-mine { order: 3; }
+  .il-fpanel .il-clear { order: 4; }
+  .il-sum { gap: var(--sp-3); }
+  .il-bx { padding: var(--sp-3) var(--sp-4); }
+  .il-bx-sub { display: block; }
+  .il-bx-n { font-size: var(--fs-8); }
+  .il-row2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* ปุ่มลบชิดซ้ายสุด ห่างจากปุ่มบันทึก */
+  .modal-actions .btn.il-del { margin-right: auto; }
+}
+@media (min-width: 900px) {
+  .card.il-card { padding: var(--sp-3) var(--sp-5); }
+  .il-body { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); }
+  .il-fld-x { display: block; }
+  .il-prev { display: none; }
+  /* ปุ่มที่มีไว้แค่กางช่องที่ซ่อนบนมือถือ — จอกว้างเห็นครบอยู่แล้ว */
+  .btn-mini.il-more-m { display: none; }
+  .il-ev { min-height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) { .card.il-card.il-flash { animation: none; } }

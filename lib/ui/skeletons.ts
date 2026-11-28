@@ -406,3 +406,25 @@ export function meSkel(): string {
 export function usersSkel(): string {
   return tableCard(7);
 }
+
+/* ---------- บันทึกแก้ปัญหา (issuelog) — คลาส il-* ชุดเดียวกับหน้าจริง ---------- */
+function ilCardSkel(): string {
+  return '<div class="card il-card">' +
+    '<div class="il-head"><div class="il-hl">' + line('64px', '18px') + line('120px', '12px') + '</div>' + pill('104px', '24px') + '</div>' +
+    '<div class="il-body">' +
+      '<div class="il-fld">' + line('40%', '10px') + line('92%', '12px', '8px') + line('70%', '12px', '6px') + '</div>' +
+      '<div class="il-fld il-fld-x">' + line('50%', '10px') + line('88%', '12px', '8px') + '</div>' +
+      '<div class="il-fld il-fld-x">' + line('46%', '10px') + line('80%', '12px', '8px') + '</div>' +
+    '</div>' +
+    '<div class="il-foot">' + line('84px', '11px') + pill('72px', '22px') + '</div>' +
+  '</div>';
+}
+export function issuelogSkel(): string {
+  return '<div class="toolbar">' + '<div class="tb-range">' + rangeSk() + '</div>' + '</div>' +
+    '<div class="il-sum">' +
+      '<div class="il-bx">' + line('50%', '11px') + line('40%', '24px', '8px') + '</div>' +
+      '<div class="il-bx">' + line('60%', '11px') + line('40%', '24px', '8px') + '</div>' +
+      '<div class="il-bx">' + line('50%', '11px') + line('40%', '24px', '8px') + '</div>' +
+    '</div>' +
+    '<div class="il-list">' + ilCardSkel() + ilCardSkel() + '</div>';
+}
