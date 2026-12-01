@@ -8,11 +8,12 @@ import { hashPassword, randomPassword, findUser } from '@/lib/auth';
 import { ROLE_LABEL, type Role } from '@/lib/auth-session';
 
 // ลำดับ = ลำดับในช่องเลือกระดับสิทธิ์ของหน้าบัญชีผู้ใช้ · group = หัวข้อกลุ่มในช่องเลือก (บอกว่าแต่ละกลุ่มเห็นอะไร)
-const ROLES: Role[] = ['superadmin', 'exec', 'head_admin', 'deputy_admin', 'admin', 'ct_fb', 'graphic', 'ads'];
+const ROLES: Role[] = ['superadmin', 'exec', 'head_admin', 'deputy_admin', 'admin', 'ct_fb', 'graphic', 'ads', 'data_support'];
 const ROLE_GROUP: Record<Role, string> = {
   superadmin: 'เห็นทุกหน้า', exec: 'เห็นทุกหน้า', head_admin: 'เห็นทุกหน้า', deputy_admin: 'เห็นทุกหน้า',
   admin: 'ฝ่ายขาย',
   ct_fb: 'ดูบันทึกแก้ปัญหาอย่างเดียว', graphic: 'ดูบันทึกแก้ปัญหาอย่างเดียว', ads: 'ดูบันทึกแก้ปัญหาอย่างเดียว',
+  data_support: 'ดูบันทึกแก้ปัญหาอย่างเดียว',
 };
 
 function err_(msg: string, status = 400): never {

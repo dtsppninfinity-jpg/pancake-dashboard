@@ -77,7 +77,7 @@ function summaryHtml(d: UsersData): string {
     '<div class="pgs-item"><b>' + fmtNum(n('exec')) + '</b><span>CEO</span></div>' +
     '<div class="pgs-item"><b>' + fmtNum(n('head_admin') + n('deputy_admin')) + '</b><span>Head / Deputy admin</span></div>' +
     '<div class="pgs-item"><b>' + fmtNum(n('admin')) + '</b><span>ระดับแอดมิน</span></div>' +
-    '<div class="pgs-item"><b>' + fmtNum(n('ct_fb') + n('graphic') + n('ads')) + '</b><span>CT-FB / Graphic / ADS</span></div>' +
+    '<div class="pgs-item"><b>' + fmtNum(n('ct_fb') + n('graphic') + n('ads') + n('data_support')) + '</b><span>CT-FB / Graphic / ADS / Data Support</span></div>' +
     '<div class="pgs-item' + (off ? ' warn' : '') + '"><b>' + fmtNum(off) + '</b><span>ระงับอยู่</span></div>' +
     '</div>';
 }

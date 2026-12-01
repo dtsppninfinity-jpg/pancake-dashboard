@@ -3,7 +3,7 @@
 // ใครทำอะไรได้ (พีกำหนด 27 พ.ย. 69):
 //   ผู้ดูแลระบบ / CEO (exec) / Head admin / Deputy admin = เพิ่มได้ + แก้/ลบได้ทุกบันทึก
 //   ระดับแอดมิน (ฝ่ายขาย) = เห็นของทุกคน เพิ่มได้ แก้/ลบได้แค่ของตัวเอง
-//   CT-FB / Graphic / ADS = ดูอย่างเดียว
+//   CT-FB / Graphic / ADS / Data Support = ดูอย่างเดียว (Data Support เพิ่ม 1 ธ.ค. 69)
 // middleware กรองแค่ "เรียก apiIssueLog ได้ไหม" — สิทธิ์แก้/ลบตัดสินที่นี่ทุกครั้ง โดยอ่านระดับสิทธิ์จาก DB
 // (cookie เดิมยังใช้ได้จนหมดอายุแม้ถูกลดสิทธิ์ — อ่านจาก DB ถึงตัดสิทธิ์ได้ทันที)
 //
@@ -17,7 +17,7 @@ import {
 } from '@/lib/auth-session';
 
 /** ตัวเลือก "ประสานงานกับใคร" — ชื่อตรงกับ ROLE_LABEL ของแต่ละตำแหน่ง (exec = CEO) */
-export const COORD_ROLES = ['Head admin', 'Deputy admin', 'CT-FB', 'Graphic', 'CEO', 'ADS'];
+export const COORD_ROLES = ['Head admin', 'Deputy admin', 'CT-FB', 'Graphic', 'CEO', 'ADS', 'Data Support'];
 /** หลักฐาน = ลิงก์ Canva เท่านั้น (พีเลือก 27 พ.ย.) — https เท่านั้น จึงไม่มีทางเป็น javascript: ตอนวาดเป็นลิงก์ */
 const CANVA_RE = /^https:\/\/(www\.)?canva\.(com|link)\/\S+$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

@@ -12,11 +12,11 @@
 export const SESSION_COOKIE = 'pn_sess';
 export const SESSION_DAYS = 7;
 
-// head_admin / deputy_admin = เห็นทุกหน้าเหมือน exec · ct_fb / graphic / ads = ดูหน้าบันทึกแก้ปัญหาอย่างเดียว
-// (เพิ่ม 27 พ.ย. 69 — ค่าที่ยอมรับต้องตรงกับ app_users_role_chk ใน db/migrations/2026-11-27-issue-logs.sql)
+// head_admin / deputy_admin = เห็นทุกหน้าเหมือน exec · ct_fb / graphic / ads / data_support = ดูหน้าบันทึกแก้ปัญหาอย่างเดียว
+// (เพิ่ม 27 พ.ย. 69 · data_support เพิ่ม 1 ธ.ค. 69 — ค่าที่ยอมรับต้องตรงกับ app_users_role_chk ใน db/migrations/2026-12-01-role-data-support.sql)
 export type Role =
   | 'superadmin' | 'exec' | 'admin'
-  | 'head_admin' | 'deputy_admin' | 'ct_fb' | 'graphic' | 'ads';
+  | 'head_admin' | 'deputy_admin' | 'ct_fb' | 'graphic' | 'ads' | 'data_support';
 
 export interface Session {
   u: string;   // username
@@ -113,6 +113,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   ct_fb: 'CT-FB',
   graphic: 'Graphic',
   ads: 'ADS',
+  data_support: 'Data Support',
 };
 
 /** ทุกหน้าที่ CEO เห็น — Head admin / Deputy admin ได้ชุดเดียวกัน */
@@ -130,6 +131,7 @@ export const ROLE_VIEWS: Record<Role, string[]> = {
   ct_fb: ISSUELOG_ONLY,
   graphic: ISSUELOG_ONLY,
   ads: ISSUELOG_ONLY,
+  data_support: ISSUELOG_ONLY,
 };
 
 export function canView(role: Role | undefined | null, view: string): boolean {
@@ -156,6 +158,7 @@ const API_BY_ROLE: Record<Role, string[]> = {
   ct_fb: ISSUELOG_APIS,
   graphic: ISSUELOG_APIS,
   ads: ISSUELOG_APIS,
+  data_support: ISSUELOG_APIS,
 };
 
 /** ใครเพิ่มบันทึกแก้ปัญหาได้ · ใครแก้/ลบได้ทุกบันทึก (ที่เหลือในกลุ่มแรก = แก้/ลบได้แค่ของตัวเอง) */

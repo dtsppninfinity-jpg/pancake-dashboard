@@ -5,12 +5,12 @@
 //
 // อ่านรายชื่อจากไฟล์ JSON ที่ส่งมาทาง argv (ไม่ hard-code รหัสไว้ในโค้ด — ไฟล์นี้ขึ้น git)
 //   npx tsx scripts/setup/create-users-batch.ts users.json
-// รูปแบบไฟล์: [{ "username": "...", "password": "...", "role": "exec" (หรือ head_admin / deputy_admin / admin / ct_fb / graphic / ads), "name": "...",
+// รูปแบบไฟล์: [{ "username": "...", "password": "...", "role": "exec" (หรือ head_admin / deputy_admin / admin / ct_fb / graphic / ads / data_support), "name": "...",
 //               "adminUserId": "..." (เฉพาะ role=admin) }]
 import '../../lib/env';
 import { supabase } from '../../lib/supabase';
 import { hashPassword } from '../../lib/auth';
-// role ที่รับได้ = ทุกตัวใน ROLE_LABEL (superadmin / exec / head_admin / deputy_admin / admin / ct_fb / graphic / ads)
+// role ที่รับได้ = ทุกตัวใน ROLE_LABEL (superadmin / exec / head_admin / deputy_admin / admin / ct_fb / graphic / ads / data_support)
 import { ROLE_LABEL } from '../../lib/auth-session';
 import { readFileSync } from 'fs';
 
