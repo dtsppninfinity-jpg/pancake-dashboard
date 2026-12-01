@@ -673,6 +673,9 @@ function closeTopModal(): void {
 
 function closeOverlays(): void {
   // ปิดทีละชั้น: หน้าต่าง → ของลอย → ลิ้นชัก (กดย้อนกลับครั้งเดียวปิดชิ้นเดียว)
+  // ยกเว้นของลอยที่อยู่ "ในหน้าต่าง" (ปฏิทินช่องวันที่ในฟอร์ม · DAT-97) ซึ่งอยู่ชั้นบนกว่าหน้าต่าง — ปิดปฏิทินก่อน
+  // เดิมกดย้อนกลับตอนปฏิทินเปิด = ฟอร์มหายทั้งใบ (ฟอร์มล็อกไม่ให้ปิดง่าย แต่ปุ่มย้อนกลับยังปิดได้)
+  if (floaterIsOpen() && document.querySelector('#modal-root .dp-host .dp-pop')) { closeTopFloater(); return; }
   if (modalOpen()) { closeTopModal(); return; }
   if (floaterIsOpen()) { closeTopFloater(); return; }
   const app = document.getElementById('app');

@@ -42,7 +42,7 @@ function PasswordInput(props: {
           type="button"
           className="pw-toggle"
           aria-label={show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
-          title={show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+          /* ไม่ใส่ title: หน้านี้ไม่มีกรอบคำอธิบายของเว็บ (infotip) title จะขึ้นเป็นกล่องเหลือง-เทาของเบราว์เซอร์ (DAT-97) */
           aria-pressed={show}
           aria-controls={props.id}
           disabled={props.disabled}

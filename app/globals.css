@@ -141,6 +141,10 @@
   --sb-soft-bg: #f6d49a; --sb-soft-fg: #3d2500;
   /* รูปเครื่องหมายถูกสำหรับ mask (สีมาจาก background-color ของตัวที่ใช้ — ตัว SVG เป็นแค่รูปทรง) */
   --ic-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+  /* รูปไอคอนของช่องกรอกที่แต่งแทนของเบราว์เซอร์ (DAT-97 ท้ายไฟล์) — ถูกขาวบนช่องติ๊ก / ✕ ช่องค้นหา (mask) / ลูกศร select สำรอง */
+  --ic-check-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+  --ic-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E");
+  --ic-chev-sel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238c95ad' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
   /* ความสูงจริงของหัวเว็บ (ชื่อหน้า + บรรทัดรอง + ระยะขอบ) — ค่านี้ของจอ ≥900 วัดจากของจริง
      ใช้คำนวณ offset ของ element ที่ sticky อยู่ใต้มัน เช่น .umap-side และหัวตาราง .tbl-sticky
@@ -162,6 +166,8 @@
      (text-3 3.85:1 / green 3.39:1 / amber 3.62:1 บนพื้นขาว เกณฑ์ตัวอักษรคือ 4.5:1)
      และโหมดสว่างคือโหมดที่ทีมใช้จริง ค่าใหม่วัดแล้วทั้งบนพื้นการ์ดขาวและพื้นรอง #f1f4fa */
   --text-3: #5f6a80;                        /* 5.44:1 บนขาว / 4.94:1 บน surface-2 */
+  /* ลูกศร select สำรอง (Safari/Firefox) สีเดียวกับ --text-3 ของโหมดนี้ — รูปใน url() ใช้ var() ไม่ได้ */
+  --ic-chev-sel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6a80' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --primary-soft: rgba(108, 92, 231, 0.10);
   --green: #047857;                         /* 5.48:1 */
   --green-soft: rgba(4, 120, 87, 0.12);
@@ -230,26 +236,39 @@
 /* ---------- แถบเลื่อน (scrollbar) ----------
    เดิมเป็นแถบของระบบ (Windows = รางเทากว้าง มีปุ่มลูกศรหัวท้าย) ตรงแถบเมนูซ้ายโหมดสว่างจะเป็นรางเทาอ่อน
    โดดอยู่ข้างแถบเมนูสีเข้ม (พีขอ 26 ก.ย. 69 "ให้ดู modern") → แถบบาง ไม่มีราง ไม่มีลูกศร สีตามธีม
-   ใช้ค่ามาตรฐาน scrollbar-width/color (Chrome 121+, Firefox, Edge) · Safari ยังไม่รองรับ จึงมี ::-webkit-scrollbar สำรอง
-   ⚠️ Chrome จะเมิน ::-webkit-scrollbar ถ้าเจอค่ามาตรฐาน — สองชุดนี้ไม่ตีกัน */
+   ⚠️ แก้ 28 พ.ย. 69 (DAT-97): เดิมใช้ค่ามาตรฐาน scrollbar-width/color กับ Chrome ด้วย — ทดลองแล้ว Chrome บน Windows
+      ยังวาดปุ่มลูกศร ▲▼ หัวท้ายทุกแถบ (ซ่อนไม่ได้ถ้าใช้ค่ามาตรฐาน) · ::-webkit-scrollbar ซ่อนได้
+      แต่ Chrome จะเมิน ::-webkit-scrollbar ทั้งชุดทันทีที่ตัวนั้น (หรือพ่อแม่ เพราะ scrollbar-color สืบทอด) มีค่ามาตรฐาน
+      → คอม (เมาส์) บน Chrome/Edge/Safari: ::-webkit-scrollbar ล้วน ห้ามตั้ง scrollbar-color/width (ยกเว้น width: none = ซ่อนทั้งแถบ)
+      → มือถือ/จอสัมผัส: ค่ามาตรฐานแบบเดิม (แถบลอยของมือถือไม่มีลูกศรอยู่แล้ว ไม่แตะของที่ใช้ได้)
+      → Firefox (ไม่มี ::-webkit-scrollbar): ค่ามาตรฐานทุกเครื่อง (Firefox ไม่วาดลูกศรอยู่แล้ว) */
 :root { color-scheme: dark; }
-* { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
-*:hover { scrollbar-color: var(--scroll-thumb-hover) transparent; }
 /* แถบเมนูเข้มทั้ง 2 ธีม — แถบเลื่อนโปร่งแสงสีขาวเสมอ และซ่อนไว้จนกว่าจะชี้เมาส์ (ลดของรกตาข้างเมนู) */
-.sidebar { color-scheme: dark; scrollbar-color: var(--sb-line) transparent; }
-@media (hover: hover) {   /* จอสัมผัสไม่มี "ชี้" — ซ่อนเฉพาะเครื่องที่ใช้เมาส์ ไม่งั้นมือถือไม่เห็นว่าเมนูเลื่อนได้ */
-  .sidebar:not(:hover):not(:focus-within) { scrollbar-color: transparent transparent; }
-}
-@supports not (scrollbar-color: auto) {
+.sidebar { color-scheme: dark; }
+@media (hover: hover) and (pointer: fine) {
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
   ::-webkit-scrollbar-button { display: none; }
   ::-webkit-scrollbar-thumb {
     background-color: var(--scroll-thumb); border-radius: 99px;
-    border: 3px solid transparent; background-clip: padding-box;   /* เว้นขอบ = แท่งดูบางลอยกลางราง */
+    border: 2px solid transparent; background-clip: padding-box;   /* เว้นขอบ = แท่งดูบางลอยกลางราง */
   }
-  ::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-thumb-hover); }
+  :hover::-webkit-scrollbar-thumb, ::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-thumb-hover); }
   .sidebar::-webkit-scrollbar-thumb { background-color: var(--sb-line); }
+  .sidebar:not(:hover):not(:focus-within)::-webkit-scrollbar-thumb { background-color: transparent; }
+}
+@media not ((hover: hover) and (pointer: fine)) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+  *:hover { scrollbar-color: var(--scroll-thumb-hover) transparent; }
+  .sidebar { scrollbar-color: var(--sb-line) transparent; }
+}
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+  *:hover { scrollbar-color: var(--scroll-thumb-hover) transparent; }
+  .sidebar { scrollbar-color: var(--sb-line) transparent; }
+  @media (hover: hover) {   /* จอสัมผัสไม่มี "ชี้" — ซ่อนเฉพาะเครื่องที่ใช้เมาส์ ไม่งั้นมือถือไม่เห็นว่าเมนูเลื่อนได้ */
+    .sidebar:not(:hover):not(:focus-within) { scrollbar-color: transparent transparent; }
+  }
 }
 html, body { height: 100%; }
 body {
@@ -3039,6 +3058,35 @@ table.tbl td, .t-num, .stat-value, .sr-card .big, .sr-chbox .v, .tile b, .pgs-it
 
 :root[data-theme="light"] .dp-day.dp-in { background: var(--row-hover-strong); }
 
+/* ---- ช่องวันที่ในฟอร์ม (dateFieldHtml ใน helpers.ts · DAT-97) ----
+   เดิมเป็น <input type="date"> = ช่องโชว์ 11/28/2026 + ปฏิทินของเบราว์เซอร์ (อังกฤษ ปุ่มฟ้า) คนละธีม (พีทัก 28 พ.ย. 69)
+   ตอนนี้เป็นปุ่มหน้าตาเดียวกับ .input เปิดปฏิทินชุดเดียวกับตัวเลือกช่วงวัน แบบเดือนเดียว กว้างเท่าช่อง */
+.dp-field {
+  display: flex; align-items: center; gap: var(--sp-2); width: 100%;
+  text-align: start; cursor: pointer; line-height: 1.3;
+}
+/* 2 คลาส: กฎจอคอม ".input { min-height: 0 }" (หัวข้อ ≥900px) อยู่ทีหลังในไฟล์ — คลาสเดียวแพ้ลำดับ ช่องเตี้ยเหลือ 35px
+   สูงเท่าช่องยูนิตที่วางคู่กัน (select.input 42px จอคอม / 44px จอสัมผัส) */
+.input.dp-field { min-height: 44px; }
+@media (min-width: 900px) { .input.dp-field { min-height: 42px; } }
+.dp-field > .ic { flex: none; color: var(--text-3); }
+.dp-field-v { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dp-field:hover:not(:disabled) { border-color: var(--primary); }
+.dp-field[aria-expanded="true"] { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.dp-field[aria-expanded="true"] > .dp-field-caret { rotate: 180deg; color: var(--primary-ink); }
+@media (prefers-reduced-motion: no-preference) { .dp-field-caret { transition: rotate .15s ease; } }
+/* ห่างช่อง 4px = เท่าระยะบรรทัดช่วยใต้ช่อง ปฏิทินปิดบรรทัดช่วยพอดี (8px เดิมเห็นหัวตัวอักษรโผล่ครึ่งบรรทัด) */
+.dp-field-wrap > .dp-host { right: 0; top: calc(100% + var(--sp-1)); }
+/* วรรณยุกต์ของบรรทัดช่วยยังโผล่เป็นจุดในช่องห่าง 4px — ซ่อนบรรทัดใต้ช่องไว้ระหว่างปฏิทินเปิด (คงที่ไว้ เนื้อหาไม่กระโดด) */
+.dp-field-wrap:has(> .dp-field[aria-expanded="true"]) ~ * { visibility: hidden; }
+/* ความเจาะจง 2 คลาส: ชนะกฎ 2 เดือนของจอกว้าง (.dp-pop width:max-content / .dp-months 2 คอลัมน์) โดยไม่ต้องพึ่งลำดับ */
+.dp-pop.dp-single { width: 100%; min-width: 264px; }
+.dp-single .dp-months { grid-template-columns: minmax(0, 1fr); }
+.dp-day:disabled { color: var(--text-3); opacity: .45; cursor: not-allowed; background: none; }
+.dp-arrow:disabled { opacity: .4; cursor: not-allowed; }
+.dp-arrow:disabled:hover { border-color: var(--border); }
+.dp-quick.dp-quick-on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-ink); }
+
 @media (min-width: 600px) {
   .chip-mid { display: inline; }
   .chip.sync-alert { padding: var(--sp-1) var(--sp-3); }
@@ -4814,7 +4862,20 @@ span.us-field-err[hidden], span.um-field-err[hidden] { display: none; }
     max-block-size: min(20rem, 60dvh);
     max-inline-size: min(26rem, calc(100vw - 2 * var(--sp-4)));
     overflow-y: auto; overscroll-behavior: contain;
-    scrollbar-width: thin;
+  }
+  /* แถบเลื่อนในแผง: กฎ ::-webkit-scrollbar ทั่วไป (ต้นไฟล์) ไม่ถึงแผงนี้ ต้องเขียนเจาะ ::picker(select)::-webkit-scrollbar
+     เดิมตั้ง scrollbar-width: thin = Chrome บน Windows วาดปุ่มลูกศร ▲▼ หัวท้าย (เห็นในรูปปิดใบ DAT-93 · แก้ DAT-97) */
+  @media (hover: hover) and (pointer: fine) {
+    select.input::picker(select)::-webkit-scrollbar { width: 10px; }
+    select.input::picker(select)::-webkit-scrollbar-button { display: none; }
+    select.input::picker(select)::-webkit-scrollbar-track { background: transparent; }
+    select.input::picker(select)::-webkit-scrollbar-thumb {
+      background-color: var(--scroll-thumb); border-radius: 99px;
+      border: 2px solid transparent; background-clip: padding-box;
+    }
+  }
+  @media not ((hover: hover) and (pointer: fine)) {
+    select.input::picker(select) { scrollbar-width: thin; }
   }
   select.input option {
     gap: var(--sp-2); min-block-size: 36px;
@@ -4856,3 +4917,96 @@ span.us-field-err[hidden], span.um-field-err[hidden] { display: none; }
 /* แผ่นล่างที่ลากปิดไม่ได้ ไม่ต้องมีขีดจับ/เคอร์เซอร์มือจับ — ของที่หน้าตาลากได้แต่ลากไม่ได้ แย่กว่าไม่มี */
 .modal-overlay[data-lock-close] .modal-head { cursor: default; }
 .modal-overlay[data-lock-close] .modal-head::before { content: none; }
+
+/* =====================================================================
+   ช่องกรอกของเบราว์เซอร์ทุกชนิด → หน้าตาตามธีมเว็บ (DAT-97)
+   พีทัก 28 พ.ย. 69 "มันไม่ theme เดียวกัน ผมต้องบอกคุณทุกอย่างเลยไหม" — แก้ dropdown แล้ว (DAT-93) แต่ช่องอื่นยังเป็นของเครื่อง
+   ของเดิมหน้าตาตามเครื่อง (สีฟ้า / ลูกศรเทา / Windows Android iPhone ไม่เหมือนกัน) โดดจากส่วนอื่นของเว็บ
+   :where() = ความเจาะจง 0 → คลาสเดิมที่ตั้งขนาดไว้ (.perm-cb 22px, .sp-metric input 15px) ยังชนะ
+   ⚠️ ช่องที่เบราว์เซอร์วาดเองชนิดใหม่ (date/time/month/color/file/range) ห้ามใช้เปล่า ๆ
+      วันที่ใช้ dateFieldHtml() ใน lib/ui/helpers.ts · ชนิดอื่นต้องแต่งให้เข้าธีมก่อนขึ้นเว็บ
+   ===================================================================== */
+
+/* ช่องติ๊ก / ปุ่มเลือกข้อเดียว: วาดเอง สีม่วงตามปุ่มหลัก (ของเครื่อง = ฟ้า เช่นช่องเลือกเพจในหน้าผู้ใช้) */
+:where(input[type="checkbox"], input[type="radio"]) {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px; margin: 0; flex: none; vertical-align: middle;
+  background-color: var(--surface); background-repeat: no-repeat; background-position: center;
+  border: 1.5px solid var(--text-3); border-radius: 5px;
+  cursor: pointer;
+}
+/* กฎโฟกัสกลาง (:focus-visible ตั้งมุม 6px) จะเปลี่ยนรูปทรงตอนโฟกัส — คืนมุมเดิม */
+:where(input[type="checkbox"]):focus-visible { border-radius: 5px; }
+:where(input[type="radio"]), :where(input[type="radio"]):focus-visible { border-radius: 50%; }
+:where(input[type="checkbox"], input[type="radio"]):hover:not(:disabled) { border-color: var(--primary); }
+:where(input[type="checkbox"]):checked {
+  background-color: var(--primary); border-color: var(--primary);
+  background-image: var(--ic-check-on); background-size: 80% 80%;
+}
+:where(input[type="radio"]):checked {
+  border-color: var(--primary);
+  background-image: radial-gradient(circle, var(--primary) 0 42%, transparent 48%);
+}
+:where(input[type="checkbox"], input[type="radio"]):disabled { opacity: .5; cursor: not-allowed; }
+@media (prefers-reduced-motion: no-preference) {
+  :where(input[type="checkbox"], input[type="radio"]) { transition: background-color .12s ease, border-color .12s ease; }
+}
+
+/* ช่องตัวเลข: ซ่อนปุ่มขึ้น-ลงเล็ก ๆ ของเครื่อง (ลูกศรเทาโผล่ตอนชี้) — พิมพ์เลขได้เหมือนเดิม ลูกศรบนคีย์บอร์ดยังเพิ่ม/ลดได้ */
+:where(input[type="number"]) { -moz-appearance: textfield; appearance: textfield; }
+:where(input[type="number"])::-webkit-inner-spin-button,
+:where(input[type="number"])::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ช่องค้นหา: ปุ่ม ✕ ล้างคำของเครื่อง → ไอคอนเส้นแบบไอคอนอื่นในเว็บ (ยังกดล้างได้เหมือนเดิม) */
+:where(input[type="search"]) { -webkit-appearance: none; appearance: none; }
+:where(input[type="search"])::-webkit-search-decoration { -webkit-appearance: none; }
+:where(input[type="search"])::-webkit-search-cancel-button {
+  -webkit-appearance: none; appearance: none;
+  width: 16px; height: 16px; margin-inline-start: var(--sp-2); flex: none; cursor: pointer;
+  background-color: var(--text-3);
+  -webkit-mask: var(--ic-x) center / 16px 16px no-repeat; mask: var(--ic-x) center / 16px 16px no-repeat;
+}
+:where(input[type="search"])::-webkit-search-cancel-button:hover { background-color: var(--text); }
+
+/* หัวข้อพับ/กาง (<summary>): สามเหลี่ยม ▶ ของเครื่อง → ซ่อน (ทุกจุดมีลูกศร/ไอคอน/เส้นใต้ของเว็บเองแล้ว) */
+summary { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+
+/* ลากคลุมข้อความ: แถบฟ้าของเครื่อง → ม่วงจางตามธีม */
+::selection { background-color: color-mix(in srgb, var(--primary) 30%, transparent); }
+/* ตัวอย่างในช่องว่าง (placeholder): เทาของเครื่อง → สีตัวหนังสือรองของเว็บ (Firefox ทำจางเพิ่ม → opacity 1) */
+::placeholder { color: var(--text-3); opacity: 1; }
+/* มือถือ: แตะปุ่ม/ลิงก์แล้ววูบเป็นกล่องเทา-ฟ้าของเครื่อง → ม่วงจาง */
+html { -webkit-tap-highlight-color: color-mix(in srgb, var(--primary) 16%, transparent); }
+/* เบราว์เซอร์กรอกชื่อผู้ใช้/รหัสให้เอง (หน้าเข้าสู่ระบบ): ช่องกลายเป็นพื้นฟ้า/เหลือง โหมดมืดเห็นชัดมาก
+   ตั้ง background ทับไม่ได้ (เบราว์เซอร์ล็อก) → ทาสีพื้นช่องด้วยเงาด้านในแทน */
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text); caret-color: var(--text);
+  -webkit-box-shadow: 0 0 0 100px var(--surface-2) inset; box-shadow: 0 0 0 100px var(--surface-2) inset;
+}
+/* Edge มีปุ่มตาของตัวเองในช่องรหัสผ่าน ซ้อนกับปุ่มตาของเว็บ → ซ่อนของเครื่อง (แยกกฎ: ตัวไหนเบราว์เซอร์ไม่รู้จัก ทั้งกฎจะถูกทิ้ง) */
+input::-ms-reveal { display: none; }
+input::-ms-clear { display: none; }
+
+/* select บนเบราว์เซอร์ที่ยังไม่รองรับแบบแต่งเอง (Safari/Firefox — ก้อน @supports base-select ด้านบนไม่ทำงาน)
+   ช่องตอนปิดเป็นลูกศรของเครื่อง → ลูกศรเส้นบางแบบเดียวกัน (แผงรายการตอนกดยังเป็นของเครื่อง เบราว์เซอร์พวกนี้แต่งไม่ได้) */
+@supports not (appearance: base-select) {
+  select.input {
+    -webkit-appearance: none; appearance: none; cursor: pointer;
+    padding-inline-end: 36px;
+    background-image: var(--ic-chev-sel); background-repeat: no-repeat;
+    background-position: right 12px center; background-size: 16px 16px;
+  }
+  .admin-actions .ad-status-sel { padding-inline-end: 26px; background-position: right 8px center; background-size: 14px 14px; }
+  select.input:hover:not(:disabled) { border-color: var(--primary); }
+  select.input:disabled { opacity: .55; cursor: not-allowed; }
+}
+
+/* โหมดคอนทราสต์สูงของ Windows (forced colors): ระบบบังคับสีพื้นทับ — ช่องติ๊กที่วาดเองไม่เห็นเครื่องหมายถูก
+   (ถูกสีขาวบนพื้นที่ถูกบังคับเป็นสีระบบ · จุดของปุ่มเลือกเป็น gradient ซึ่งโหมดนี้ทิ้ง) → ใช้ของเครื่องเฉพาะโหมดนี้
+   ไอคอนที่วาดด้วย mask (✕ ช่องค้นหา / ลูกศร dropdown) ใช้สีตัวอักษรของระบบ ไม่งั้นกลืนกับพื้น (รีวิว DAT-97) */
+@media (forced-colors: active) {
+  :where(input[type="checkbox"], input[type="radio"]) { -webkit-appearance: auto; appearance: auto; }
+  :where(input[type="search"])::-webkit-search-cancel-button { forced-color-adjust: none; background-color: CanvasText; }
+  select.input::picker-icon { forced-color-adjust: none; background-color: CanvasText; }
+}

@@ -10,6 +10,7 @@
 import {
   serverCall, esc, fmtNum, dateTh, toast, withBusy, confirmDialog, stateHtml, showError,
   openModal, closeModal, modalCloseBtn, rangeControlsHtml, bindRangeControls, type RangeState,
+  dateFieldHtml,
 } from '@/lib/ui/helpers';
 import { icon, ICON_FOR, statusPill } from '@/lib/ui/icons';
 import { issuelogSkel } from '@/lib/ui/skeletons';
@@ -602,11 +603,13 @@ function openEditor(container: HTMLElement, e: Entry | null): void {
       : '') +
     '<div class="il-form">' +
       '<div class="il-row2">' +
-        '<label class="adm-field"><span>วันที่</span>' +
-          '<input type="date" class="input" id="il-e-date" value="' + esc(v.date) + '" max="' + esc(d.today) + '" min="' + esc(minDate) + '"' +
-            ' required data-help="il-e-date-help" aria-describedby="il-e-date-help">' +
+        // ปฏิทินของเว็บ (ไม่ใช่ <input type="date"> ของเบราว์เซอร์ — อังกฤษ ปุ่มฟ้า คนละธีม · DAT-97)
+        // กล่องเป็น div ไม่ใช่ label: label ครอบปุ่มแล้วคลิกพื้นว่างในปฏิทินจะกลายเป็นกดปุ่มเปิด-ปิดซ้ำ
+        '<div class="adm-field"><span id="il-e-date-lbl">วันที่</span>' +
+          dateFieldHtml({ id: 'il-e-date', value: v.date, min: minDate, max: d.today, today: d.today,
+            labelledBy: 'il-e-date-lbl', help: 'il-e-date-help' }) +
           '<small class="il-help" id="il-e-date-help">' + esc(dateHelp(v.date, d.today)) + '</small>' +
-          fieldErrSlot('il-e-date') + '</label>' +
+          fieldErrSlot('il-e-date') + '</div>' +
         '<label class="adm-field"><span>ยูนิต</span>' + unitField +
           '<small class="il-help" id="il-e-unit-help">' +
             (me.defaultUnit ? 'ตั้งให้ตามหน้าจับคู่ยูนิต เปลี่ยนได้' : 'เลือกยูนิตของเรื่องนี้') + '</small>' +

@@ -898,6 +898,8 @@ function mountLayer_(html: string, opts: ModalOpts, stacked: boolean): HTMLEleme
     const baseOpener = layers_.length && root.firstElementChild ? layers_[0].opener : opener;
     const old = layers_.slice().reverse();
     layers_ = [];
+    // ปฏิทินช่องวันที่เปิดค้างในหน้าต่างเดิม — ปิดก่อนล้าง (เหมือน closeModal) ไม่งั้นตัวจับปุ่มของปฏิทินค้างทั้งหน้า
+    if (dpCtx_ && root.querySelector('.dp-host .dp-pop')) dpClose_(true);
     root.innerHTML = '';
     old.forEach((l) => { try { if (l.onClose) l.onClose(); } catch (e) { console.error(e); } });
     root.appendChild(overlay);
@@ -938,6 +940,8 @@ function closeLayer_(layer: ModalLayer): void {
   if (i < 0) return;
   if (i === 0) { closeModal(); return; }
   layers_.splice(i, 1);
+  // ปฏิทินช่องวันที่ (dateFieldHtml) เปิดค้างอยู่ในหน้าต่างนี้ — ปิดก่อน ไม่งั้นตัวจับปุ่ม/คลิกของปฏิทินค้างอยู่ทั้งหน้า
+  if (dpCtx_ && layer.overlay.querySelector('.dp-host .dp-pop')) dpClose_(true);
   layer.overlay.remove();
   try { if (layer.onClose) layer.onClose(); } catch (e) { console.error(e); }
   const back = layer.opener && layer.opener.isConnected ? layer.opener : topModal_();
@@ -1078,6 +1082,8 @@ export function closeModal(): void {
   const opener = layers_.length ? layers_[0].opener : null;
   const old = layers_.slice().reverse();
   layers_ = [];
+  // ปฏิทินช่องวันที่เปิดค้างในหน้าต่าง — ปิดก่อนล้าง ไม่งั้นตัวจับลูกศร/Esc ของปฏิทินค้างอยู่ทั้งหน้า (ลูกศรเลื่อนหน้าไม่ได้)
+  if (dpCtx_ && root.querySelector('.dp-host .dp-pop')) dpClose_(true);
   root.innerHTML = '';
   old.forEach((l) => { try { if (l.onClose) l.onClose(); } catch (e) { console.error(e); } });
   if (opener && opener.isConnected) {
@@ -1390,12 +1396,23 @@ interface DpCtx {
   hover: string;
   /** วันที่คีย์บอร์ดโฟกัสอยู่ */
   focus: string;
+  /** โหมดเลือกวันเดียว (ช่องวันที่ในฟอร์ม — dateFieldHtml) · ไม่มี = โหมดเลือกช่วง */
+  single?: DpSingle;
+}
+interface DpSingle {
+  /** เลือกได้ตั้งแต่ min ถึง max (นอกช่วง = ปุ่มกดไม่ได้) */
+  min: string; max: string;
+  /** "วันนี้" ของหน้านั้น (ส่งมาจากเซิร์ฟเวอร์ได้ — นาฬิกาเครื่องอาจคลาด) ใช้กับปุ่มลัดและขอบวันนี้ */
+  today: string;
+  pick: (d: string) => void;
 }
 let dpCtx_: DpCtx | null = null;
 
 /** ปฏิทิน 1 เดือน */
 /** ข้อความสรุปหัวปฏิทิน — ระหว่างลากเมาส์บอกช่วงที่กำลังจะได้ให้เห็นก่อนกด */
 function dpSummary_(c: DpCtx): string {
+  // โหมดวันเดียว: หัวปฏิทินคือชื่อเดือนที่กำลังดู (วันที่เลือกโชว์อยู่บนช่องแล้ว)
+  if (c.single) return TH_MON[c.vm] + ' ' + (c.vy + 543);
   if (c.picking) {
     const hi = c.hover && c.hover > c.from ? c.hover : '';
     return hi
@@ -1407,7 +1424,7 @@ function dpSummary_(c: DpCtx): string {
     : 'เลือกวันเริ่มต้น';
 }
 
-function dpMonthHtml_(c: DpCtx, y: number, m: number): string {
+function dpMonthHtml_(c: DpCtx, y: number, m: number, head = true): string {
   const today = todayYmd_();
   let cells = '';
   const blanks = firstDow_(y, m);
@@ -1417,14 +1434,17 @@ function dpMonthHtml_(c: DpCtx, y: number, m: number): string {
     const sday = ymd_(y, m, d);
     // ใช้ตัวคำนวณคลาสตัวเดียวกับ dpTint_ — ไม่งั้นสีตอนวาดกับตอนลากเมาส์จะเพี้ยนคนละแบบ
     const cls = dpDayCls_(c, sday, today);
+    // โหมดวันเดียว: นอกช่วงที่เลือกได้ (เช่นวันล่วงหน้า) = ปุ่มกดไม่ได้
+    const off = !!c.single && (sday < c.single.min || sday > c.single.max);
     cells += '<div class="dp-cell" role="gridcell" aria-selected="' + (cls.indexOf('dp-sel') >= 0 ? 'true' : 'false') + '">' +
       '<button type="button" class="' + cls + '" data-d="' + sday + '"' +
+      (off ? ' disabled' : '') +
       (sday === c.focus ? ' data-focus="1"' : '') +
       ' tabindex="' + (sday === c.focus ? '0' : '-1') + '"' +
       ' aria-label="' + d + ' ' + TH_MON[m] + ' ' + (y + 543) + '">' + d + '</button></div>';
   }
   return '<div class="dp-month">' +
-    '<div class="dp-mon-head">' + TH_MON[m] + ' ' + (y + 543) + '</div>' +
+    (head ? '<div class="dp-mon-head">' + TH_MON[m] + ' ' + (y + 543) + '</div>' : '') +
     '<div class="dp-dow">' + TH_DOW.map((w) => '<span>' + w + '</span>').join('') + '</div>' +
     '<div class="dp-grid" role="grid">' + cells + '</div>' +
   '</div>';
@@ -1434,6 +1454,30 @@ function dpMonthHtml_(c: DpCtx, y: number, m: number): string {
 function dpHtml_(c: DpCtx): string {
   const [ny, nm] = addMonth_(c.vy, c.vm, 1);
   const summary = dpSummary_(c);
+  if (c.single) {
+    // โหมดวันเดียว (ช่องในฟอร์ม): เดือนเดียว กดวันแล้วจบเลย ไม่มีปุ่ม "แสดง"
+    // ปุ่มลัด วันนี้/เมื่อวาน (เรื่องส่วนใหญ่จดวันนั้นหรือวันก่อน) — ตัวที่อยู่นอกช่วงที่เลือกได้ไม่โชว์
+    const s = c.single;
+    const [py, pm] = addMonth_(c.vy, c.vm, -1);
+    const canPrev = ymd_(py, pm, daysInMonth_(py, pm)) >= s.min;
+    const canNext = ymd_(ny, nm, 1) <= s.max;
+    const quick = [['0', 'วันนี้'], ['1', 'เมื่อวาน']].map(([n, label]) => {
+      const d = addDays_(s.today, -Number(n));
+      return d >= s.min && d <= s.max
+        ? '<button type="button" class="dp-quick' + (d === c.from ? ' dp-quick-on' : '') + '" data-quick="' + n + '"' +
+          ' aria-pressed="' + (d === c.from ? 'true' : 'false') + '">' + label + '</button>'
+        : '';
+    }).join('');
+    return '<div class="dp-pop dp-single" role="dialog" aria-modal="false" aria-label="เลือกวันที่">' +
+      '<div class="dp-nav">' +
+        '<button type="button" class="dp-arrow" data-mv="-1" aria-label="เดือนก่อนหน้า"' + (canPrev ? '' : ' disabled') + '>‹</button>' +
+        '<div class="dp-sum" aria-live="polite">' + summary + '</div>' +
+        '<button type="button" class="dp-arrow" data-mv="1" aria-label="เดือนถัดไป"' + (canNext ? '' : ' disabled') + '>›</button>' +
+      '</div>' +
+      '<div class="dp-months">' + dpMonthHtml_(c, c.vy, c.vm, false) + '</div>' +
+      (quick ? '<div class="dp-quicks">' + quick + '</div>' : '') +
+    '</div>';
+  }
   const quick = [
     ['7', '7 วันล่าสุด'], ['14', '14 วันล่าสุด'], ['30', '30 วันล่าสุด'], ['90', '90 วันล่าสุด'],
   ].map(([n, label]) =>
@@ -1505,6 +1549,14 @@ function dpPlace_(host: HTMLElement): void {
 
 /** คลาสของช่องวันหนึ่งช่อง (ใช้ทั้งตอนวาดครั้งแรกและตอนระบายตามเมาส์) */
 function dpDayCls_(c: DpCtx, sday: string, today: string): string {
+  if (c.single) {
+    const s = c.single;
+    const one = ['dp-day'];
+    if (sday === c.from) one.push('dp-sel');
+    if (sday === s.today) one.push('dp-today');
+    if (sday < s.min || sday > s.max) one.push('dp-off');
+    return one.join(' ');
+  }
   const lo = c.from;
   // ระหว่างเลือกวันจบ ให้ระบายตามวันที่เมาส์ชี้ เพื่อให้เห็นช่วงก่อนกดจริง
   const hi = c.picking ? (c.hover && c.hover > c.from ? c.hover : c.from) : c.to;
@@ -1560,10 +1612,12 @@ function dpWire_(host: HTMLElement): void {
     if (mv) {
       const [y, m] = addMonth_(c.vy, c.vm, Number(mv));
       c.vy = y; c.vm = m;
+      dpFocusInView_(c);
       dpPaint_(host);
       return;
     }
     const q = t.getAttribute('data-quick');
+    if (q && c.single) { dpPick_(addDays_(c.single.today, -Number(q))); return; }
     if (q) {
       const today = todayYmd_();
       c.to = today;
@@ -1573,6 +1627,7 @@ function dpWire_(host: HTMLElement): void {
       const pp = parseYmd_(c.from)!;
       c.vy = pp[0]; c.vm = pp[1];   // เลื่อนปฏิทินไปให้เห็นวันเริ่มต้นที่เพิ่งตั้ง
       dpPaint_(host);
+      dpFocusApply_(host);
       return;
     }
     const act = t.getAttribute('data-dp');
@@ -1581,6 +1636,10 @@ function dpWire_(host: HTMLElement): void {
       return;
     }
     const d = t.getAttribute('data-d');
+    if (d && c.single) {
+      if (d >= c.single.min && d <= c.single.max) dpPick_(d);
+      return;
+    }
     if (d) {
       if (!c.picking) { c.from = d; c.to = ''; c.hover = ''; c.picking = true; }
       // กดย้อนหลังกว่าวันเริ่ม = เริ่มใหม่ที่วันนั้น ดีกว่าสลับให้เงียบๆ แล้วได้ช่วงที่ไม่ได้ตั้งใจ
@@ -1588,6 +1647,7 @@ function dpWire_(host: HTMLElement): void {
       else { c.to = d; c.picking = false; }
       c.focus = d;
       dpPaint_(host);
+      if (!c.picking) dpFocusApply_(host);
     }
   });
 
@@ -1607,12 +1667,43 @@ function dpWire_(host: HTMLElement): void {
 function dpPaint_(host: HTMLElement): void {
   const c = dpCtx_;
   if (!c) return;
+  // จำว่าโฟกัสอยู่ในกล่องไหม / อยู่ที่ปุ่มเลื่อนเดือนตัวไหน "ก่อน" วาดใหม่ — หลัง innerHTML ปุ่มเดิมหลุดจากหน้า
+  // โฟกัสตกไปที่ body (ของเดิมเช็คหลังวาด เลยคืนโฟกัสไม่เคยติด: กด Enter ที่ › แล้วโฟกัสหลุดออกจากปฏิทิน)
+  const ae = document.activeElement as HTMLElement | null;
+  const had = !!ae && ae !== host && host.contains(ae);
+  const mv = had && ae ? ae.getAttribute('data-mv') : null;
   host.innerHTML = dpHtml_(c);
   dpPlace_(host);
   dpWire_(host);
-  // คืนโฟกัสให้วันที่กำลังโฟกัส เพื่อให้ลูกศรเดินต่อได้หลังวาดใหม่
-  const f = host.querySelector('[data-focus="1"]') as HTMLElement | null;
-  if (f && document.activeElement && host.contains(document.activeElement)) f.focus();
+  if (!had) return;
+  // คืนโฟกัส: ปุ่มเลื่อนเดือนตัวเดิม (กดต่อได้) ไม่งั้นวันที่กำลังโฟกัส เพื่อให้ลูกศรเดินต่อได้หลังวาดใหม่
+  // (ปุ่มเลื่อนเดือนที่เพิ่งกลายเป็นกดไม่ได้ เช่น › ถึงเดือนนี้แล้ว → ไปวันที่โฟกัส ซึ่ง dpFocusInView_ ย้ายมาอยู่เดือนที่เห็นแล้ว)
+  const back = mv ? (host.querySelector('[data-mv="' + mv + '"]:not(:disabled)') as HTMLElement | null) : null;
+  const f = back || (host.querySelector('[data-focus="1"]') as HTMLElement | null);
+  if (f) f.focus({ preventScroll: true });
+}
+
+/** โหมดช่วง: ได้ช่วงครบแล้ว (กดหัว-ท้าย / ปุ่มลัด) → โฟกัสปุ่ม "แสดง" ให้ Enter ถัดไป = แสดงผล
+ *  ถ้าคืนโฟกัสให้ปุ่มวันที่เพิ่งกด Enter จะกลายเป็นกดวันนั้นซ้ำ = เริ่มเลือกช่วงใหม่ แทนที่จะแสดง (รีวิว DAT-97)
+ *  ขยับเฉพาะตอนโฟกัสอยู่ในกล่องอยู่แล้ว (Safari คลิกปุ่มไม่ให้โฟกัส → ปล่อยไว้ Enter ไปเข้า dpKey_ = แสดง เหมือนเดิม) */
+function dpFocusApply_(host: HTMLElement): void {
+  const a = host.querySelector('[data-dp="apply"]:not(:disabled)') as HTMLElement | null;
+  const ae = document.activeElement;
+  if (a && ae && host.contains(ae)) a.focus({ preventScroll: true });
+}
+
+/** เลื่อนเดือนด้วยปุ่ม ‹ › แล้ว: วันที่โฟกัสต้องอยู่ในเดือนที่เห็น — ไม่งั้นไม่มีปุ่มวันไหนรับ Tab ได้
+ *  และกดลูกศรแล้วปฏิทินดีดกลับไปเดือนเดิม (รีวิว DAT-97) · วันที่เดิมของเดือน ตัดตามจำนวนวัน / ช่วงที่เลือกได้ */
+function dpFocusInView_(c: DpCtx): void {
+  const p = parseYmd_(c.focus);
+  const [ry, rm] = addMonth_(c.vy, c.vm, 1);
+  if (p && ((p[0] === c.vy && p[1] === c.vm) || (!c.single && p[0] === ry && p[1] === rm))) return;
+  let f = ymd_(c.vy, c.vm, Math.min(p ? p[2] : 1, daysInMonth_(c.vy, c.vm)));
+  if (c.single) {
+    if (f < c.single.min) f = c.single.min;
+    if (f > c.single.max) f = c.single.max;
+  }
+  c.focus = f;
 }
 
 function dpMoveFocus_(host: HTMLElement, delta: number, byMonth: boolean): void {
@@ -1625,10 +1716,16 @@ function dpMoveFocus_(host: HTMLElement, delta: number, byMonth: boolean): void 
   } else {
     c.focus = addDays_(c.focus, delta);
   }
+  // โหมดวันเดียว: โฟกัสไม่หลุดออกนอกช่วงที่เลือกได้ (ปุ่มนอกช่วงกดไม่ได้ โฟกัสไปก็ไม่มีประโยชน์)
+  if (c.single) {
+    if (c.focus < c.single.min) c.focus = c.single.min;
+    if (c.focus > c.single.max) c.focus = c.single.max;
+  }
   const p = parseYmd_(c.focus)!;
-  // ให้เดือนที่โฟกัสอยู่ในสองเดือนที่แสดงเสมอ
+  // ให้เดือนที่โฟกัสอยู่ในเดือนที่แสดงเสมอ (โหมดช่วง 2 เดือน · โหมดวันเดียว 1 เดือน)
   const [ry, rm] = addMonth_(c.vy, c.vm, 1);
-  if (!((p[0] === c.vy && p[1] === c.vm) || (p[0] === ry && p[1] === rm))) { c.vy = p[0]; c.vm = p[1]; }
+  const shown = (p[0] === c.vy && p[1] === c.vm) || (!c.single && p[0] === ry && p[1] === rm);
+  if (!shown) { c.vy = p[0]; c.vm = p[1]; }
   dpPaint_(host);
   const f = host.querySelector('[data-focus="1"]') as HTMLElement | null;
   if (f) f.focus();
@@ -1636,17 +1733,20 @@ function dpMoveFocus_(host: HTMLElement, delta: number, byMonth: boolean): void 
 
 let dpOutside_: ((e: Event) => void) | null = null;
 let dpKey_: ((e: KeyboardEvent) => void) | null = null;
+let dpFocusIn_: ((e: FocusEvent) => void) | null = null;
 
-function dpClose_(): void {
+/** ปิดปฏิทิน · noFocus = ไม่ดึงโฟกัสกลับมาที่ปุ่ม (ใช้ตอนผู้ใช้ Tab/คลิกไปช่องอื่นแล้ว — ห้ามแย่งโฟกัสคืน) */
+function dpClose_(noFocus?: boolean): void {
   const c = dpCtx_;
   dpCtx_ = null;
   floaterClosed(dpClose_);
   if (dpOutside_) { document.removeEventListener('mousedown', dpOutside_, true); dpOutside_ = null; }
   if (dpKey_) { document.removeEventListener('keydown', dpKey_, true); dpKey_ = null; }
+  if (dpFocusIn_) { document.removeEventListener('focusin', dpFocusIn_, true); dpFocusIn_ = null; }
   document.querySelectorAll('.dp-host').forEach((h) => { h.innerHTML = ''; });
-  document.querySelectorAll('.dp-trigger[aria-expanded="true"]').forEach((t) => {
+  document.querySelectorAll('.dp-trigger[aria-expanded="true"], .dp-field[aria-expanded="true"]').forEach((t) => {
     t.setAttribute('aria-expanded', 'false');
-    (t as HTMLElement).focus();
+    if (noFocus !== true) (t as HTMLElement).focus({ preventScroll: true });
   });
   if (c) { /* ปิดเฉยๆ ไม่แตะ state — ค่าที่ยังไม่กด "แสดง" ต้องไม่มีผล */ }
 }
@@ -1688,6 +1788,11 @@ function dpOpen_(trigger: HTMLElement, host: HTMLElement, state: RangeState, idP
   const p = parseYmd_(from)!;
   // เปิดค้างไว้ที่เดือนของวันเริ่มต้น แต่ถ้าช่วงกินข้ามเดือนพอดี เดือนขวาจะโชว์วันจบให้เอง
   dpCtx_ = { state, idPrefix, onChange, vy: p[0], vm: p[1], from, to, picking: false, hover: '', focus: from };
+  dpMount_(trigger, host);
+}
+
+/** โชว์กล่องของ dpCtx_ ที่ตั้งไว้แล้ว + ตัวจับคลิกนอกกล่อง/คีย์บอร์ด (ใช้ร่วมทั้งโหมดช่วงและโหมดวันเดียว) */
+function dpMount_(trigger: HTMLElement, host: HTMLElement): void {
   trigger.setAttribute('aria-expanded', 'true');
   dpPaint_(host);
 
@@ -1701,10 +1806,16 @@ function dpOpen_(trigger: HTMLElement, host: HTMLElement, state: RangeState, idP
   dpKey_ = (e: KeyboardEvent) => {
     if (!dpCtx_) return;
     const k = e.key;
-    if (k === 'Escape') { e.preventDefault(); dpClose_(); return; }
+    if (k === 'Escape') {
+      // dropdown แบบแต่งเองกางอยู่ (Tab ออกไปเปิด select ในแถบเครื่องมือตอนปฏิทินช่วงวันยังเปิด) — Esc เป็นของ dropdown
+      // ห้าม preventDefault: เบราว์เซอร์จะไม่ปิดแผงให้ (กติกาเดียวกับตัวจับ Esc ทุกตัว · รีวิว DAT-97)
+      if (selectPickerOpen()) return;
+      e.preventDefault(); dpClose_(); return;
+    }
     if (k === 'Enter') {
       const act = document.activeElement as HTMLElement | null;
       if (act && act.classList.contains('dp-day')) return;   // ปล่อยให้ปุ่มวันจัดการเอง
+      if (dpCtx_.single) return;                               // วันเดียว: ไม่มีปุ่ม "แสดง" — ปุ่มที่โฟกัสอยู่ทำงานเอง
       if (dpCtx_.from && dpCtx_.to && !dpCtx_.picking) { e.preventDefault(); dpApply_(); }
       return;
     }
@@ -1716,11 +1827,118 @@ function dpOpen_(trigger: HTMLElement, host: HTMLElement, state: RangeState, idP
     if (map[k]) { e.preventDefault(); dpMoveFocus_(host, map[k][0], map[k][1]); }
   };
   document.addEventListener('keydown', dpKey_, true);
+
+  // โหมดวันเดียว (ในฟอร์ม): Tab ออกไปช่องถัดไป = ปิด — ไม่งั้นปฏิทินค้างบังช่องข้างล่างที่กำลังกรอก
+  if (dpCtx_ && dpCtx_.single) {
+    dpFocusIn_ = (e: FocusEvent) => {
+      const t = e.target as Node | null;
+      // t.contains(host): โฟกัสไปที่ "กล่องที่ครอบปฏิทิน" (หน้าต่างมี tabindex=-1 — คลิกพื้นว่างในปฏิทิน เช่นหัวเดือน
+      // เบราว์เซอร์ย้ายโฟกัสไปที่หน้าต่าง) ไม่ใช่การไปช่องอื่น — เดิมนับเป็นออก ปฏิทินปิดเองตอนคลิกหัวเดือน
+      if (!t || host.contains(t) || trigger.contains(t) || t.contains(host)) return;
+      dpClose_(true);
+    };
+    document.addEventListener('focusin', dpFocusIn_, true);
+  }
   floaterOpened(dpClose_);
 
   // preventScroll: วันนี้อาจอยู่ส่วนล่างของกล่อง — focus() เฉยๆ ลากทั้งหน้าเลื่อนตาม (วัดได้ 276px บนมือถือแนวนอน)
   const f = host.querySelector('[data-focus="1"]') as HTMLElement | null;
   if (f) f.focus({ preventScroll: true });
+}
+
+/* ---------------- ช่องเลือกวันเดียวในฟอร์ม (DAT-97) ----------------
+ * แทน <input type="date"> ซึ่งเปิดปฏิทินของเบราว์เซอร์ (อังกฤษ ปุ่มฟ้า "Clear/Today" ช่องโชว์ 11/28/2026)
+ * คนละธีมกับเว็บ — พีทัก 28 พ.ย. 69 · ใช้ปฏิทินชุดเดียวกับตัวเลือกช่วงวัน (โหมดวันเดียว)
+ *
+ * ค่าอยู่ที่ button.value ('YYYY-MM-DD') — เลือกแล้วยิง input + change ที่ปุ่ม
+ * โค้ดเดิมที่อ่าน .value / ฟัง change / ตั้ง aria-invalid / focus() ใช้กับปุ่มต่อได้เลย
+ * ไม่ต้องผูก event เอง: ตัวจับคลิกกลางตัวเดียวที่ document (ติดตั้งครั้งแรกที่เรียก dateFieldHtml)
+ * ⚠️ อย่าเอา <label> ครอบ: คลิกพื้นว่างในปฏิทิน (หัวเดือน/ชื่อวัน) จะถูกส่งต่อเป็นคลิกปุ่มเปิด-ปิด → ปฏิทินปิดเอง
+ *    ใช้ <span id> + labelledBy แทน
+ */
+export interface DateFieldOpts {
+  id: string;
+  value: string;
+  min?: string;
+  max?: string;
+  /** "วันนี้" ตามเซิร์ฟเวอร์ (ไม่ใส่ = นาฬิกาเครื่อง) — ใช้กับปุ่มลัดวันนี้/เมื่อวาน และขอบวันนี้ */
+  today?: string;
+  /** id ของข้อความชื่อช่อง */
+  labelledBy?: string;
+  /** id ของบรรทัดช่วยใต้ช่อง (ใส่ทั้ง data-help และ aria-describedby แบบช่องอื่นในฟอร์ม) */
+  help?: string;
+}
+
+export function dateFieldHtml(o: DateFieldOpts): string {
+  wireDateFields_();
+  const v = parseYmd_(o.value) ? o.value : '';
+  // ค่าที่ผ่าน parseYmd_ แล้วเป็นตัวเลขกับขีดล้วน ใส่ลง attribute ได้ไม่ต้อง esc
+  const ymdAttr = (name: string, x?: string) => (x && parseYmd_(x) ? ' ' + name + '="' + x + '"' : '');
+  return '<div class="dp-wrap dp-field-wrap">' +
+    '<button type="button" class="input dp-field" id="' + esc(o.id) + '" value="' + v + '"' +
+      ymdAttr('data-min', o.min) + ymdAttr('data-max', o.max) + ymdAttr('data-today', o.today) +
+      (o.labelledBy ? ' aria-labelledby="' + esc(o.labelledBy) + ' ' + esc(o.id) + '"' : '') +
+      (o.help ? ' data-help="' + esc(o.help) + '" aria-describedby="' + esc(o.help) + '"' : '') +
+      ' aria-haspopup="dialog" aria-expanded="false">' +
+      icon('calendar', { size: 16 }) +
+      '<span class="dp-field-v">' + (v ? esc(thaiDateShort(v)) : 'เลือกวันที่') + '</span>' +
+      icon('chevron-down', { size: 16, cls: 'dp-field-caret' }) +
+    '</button>' +
+    '<div class="dp-host"></div>' +
+  '</div>';
+}
+
+let dfWired_ = false;
+function wireDateFields_(): void {
+  if (dfWired_ || typeof document === 'undefined') return;
+  dfWired_ = true;
+  document.addEventListener('click', (e) => {
+    const t = e.target as Element | null;
+    const btn = t && t.closest ? (t.closest('button.dp-field') as HTMLButtonElement | null) : null;
+    if (!btn || btn.disabled) return;
+    const host = btn.nextElementSibling as HTMLElement | null;
+    if (!host || !host.classList.contains('dp-host')) return;
+    dpOpenSingle_(btn, host);
+  });
+}
+
+function dpOpenSingle_(btn: HTMLButtonElement, host: HTMLElement): void {
+  const key = 'df:' + btn.id;
+  if (dpCtx_ && dpCtx_.idPrefix === key) { dpClose_(); return; }   // กดซ้ำที่ช่องเดิม = ปิด
+  dpClose_(true);
+  const attr = (n: string) => { const x = btn.getAttribute(n); return parseYmd_(x) ? String(x) : ''; };
+  const today = attr('data-today') || todayYmd_();
+  const min = attr('data-min') || '0001-01-01';
+  const max = attr('data-max') || '9999-12-31';
+  const cur = parseYmd_(btn.value) ? btn.value : '';
+  let focus = cur || today;
+  if (focus < min) focus = min;
+  if (focus > max) focus = max;
+  const p = parseYmd_(focus)!;
+  dpCtx_ = {
+    state: { preset: 'custom' }, idPrefix: key, onChange: () => { /* โหมดวันเดียวส่งค่าทาง single.pick */ },
+    vy: p[0], vm: p[1], from: cur, to: cur, picking: false, hover: '', focus,
+    single: { min, max, today, pick: (d: string) => setDateField_(btn, d) },
+  };
+  dpMount_(btn, host);
+}
+
+/** เลือกวันแล้ว: ปิดก่อน (โฟกัสกลับมาที่ช่อง) แล้วค่อยส่งค่า — event change ยิงตอนโฟกัสอยู่ที่ช่องแล้ว */
+function dpPick_(d: string): void {
+  const c = dpCtx_;
+  if (!c || !c.single) return;
+  const pick = c.single.pick;
+  dpClose_();
+  pick(d);
+}
+
+function setDateField_(btn: HTMLButtonElement, d: string): void {
+  const lab = btn.querySelector('.dp-field-v');
+  if (lab) lab.textContent = thaiDateShort(d);
+  if (btn.value === d) return;   // วันเดิม = ไม่ยิง event (เหมือนช่องวันที่ของเบราว์เซอร์)
+  btn.value = d;
+  btn.dispatchEvent(new Event('input', { bubbles: true }));
+  btn.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 
