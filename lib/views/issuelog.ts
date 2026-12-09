@@ -52,6 +52,8 @@ interface Data {
   today: string;
   range: { from: string; to: string; label: string; clamped: boolean };
   units: string[];
+  /** ตัวเลือกยูนิตพิเศษ "ภาพรวมทุกยูนิต" (เรื่องที่ไม่ได้เป็นของยูนิตใดยูนิตหนึ่ง) — โชว์บนสุดของรายการยูนิต */
+  allUnits?: string;
   coordOptions: string[];
   me: Me;
   entries: Entry[];
@@ -208,7 +210,8 @@ function filtersHtml(d: Data): string {
   const all = allEntries(d);
   // ค่าที่เลือกค้างไว้ต้องอยู่ในตัวเลือกเสมอ — เปลี่ยนช่วงแล้วคนนั้น/ยูนิตนั้นไม่มีบันทึก ช่องจะได้ไม่โชว์ "ทุกคน"
   // ทั้งที่ยังกรองอยู่ (ผู้ตรวจอิสระจับได้: ขึ้น "ไม่เจอบันทึก" โดยมองไม่เห็นว่าเพราะอะไร)
-  const units = uniqSorted(d.units.concat(all.map((e) => e.unit), flt.unit ? [flt.unit] : []));
+  const units = uniqSorted(d.units.concat(all.map((e) => e.unit), flt.unit ? [flt.unit] : []))
+    .filter((u) => u !== d.allUnits);
   const people = uniqSorted(all.map((e) => e.byName).concat(flt.by ? [flt.by] : []));
   const n = panelFilterCount();
   // จอแคบช่องค้นหาเหลือ ~170px คำเต็มโดนตัดกลางคำ — ใช้คำสั้น (ชื่อช่องสำหรับโปรแกรมอ่านหน้าจอยังเต็มเหมือนเดิม)
@@ -225,6 +228,7 @@ function filtersHtml(d: Data): string {
     '</div>' +
     '<div class="il-fpanel" id="il-fpanel"' + (fOpen ? '' : ' hidden') + '>' +
       selectHtml('il-f-unit', 'กรองตามยูนิต', ([['', 'ยูนิต: ทุกยูนิต']] as Array<[string, string]>)
+        .concat(d.allUnits ? [[d.allUnits, d.allUnits] as [string, string]] : [])
         .concat(units.map((u) => [u, u] as [string, string])), flt.unit) +
       selectHtml('il-f-coord', 'กรองตามฝ่ายที่ประสานงาน', ([['', 'ประสานงานกับ: ทุกฝ่าย']] as Array<[string, string]>)
         .concat(d.coordOptions.map((c) => [c, c] as [string, string]))
@@ -246,7 +250,9 @@ function summaryHtml(base: Entry[]): string {
   const nDone = base.length - nDoing;
   const units: Record<string, 1> = {};
   const people: Record<string, 1> = {};
-  base.forEach((e) => { units[e.unit] = 1; people[e.byName] = 1; });
+  // "ภาพรวมทุกยูนิต" ไม่ใช่ยูนิตจริง — ไม่นับในจำนวนยูนิต
+  const allU = (lastData && lastData.allUnits) || '';
+  base.forEach((e) => { if (e.unit !== allU) units[e.unit] = 1; people[e.byName] = 1; });
   const nWait = base.filter((e) => e.status === 'doing' && e.coord.length > 0).length;
   const bx = (k: StatusF, label: string, dot: string, n: number, sub: string) =>
     '<button type="button" class="il-bx" data-il-st="' + k + '" aria-pressed="' + (flt.status === k ? 'true' : 'false') + '">' +
@@ -257,7 +263,10 @@ function summaryHtml(base: Entry[]): string {
     '</button>';
   return '<div class="il-sum" role="group" aria-label="สรุปตามสถานะ กดเพื่อกรอง">' +
     bx('all', 'ทั้งหมด', '', base.length,
-      base.length ? fmtNum(Object.keys(units).length) + ' ยูนิต · ' + fmtNum(Object.keys(people).length) + ' คนบันทึก' : 'ยังไม่มีบันทึก') +
+      base.length
+        ? (Object.keys(units).length ? fmtNum(Object.keys(units).length) + ' ยูนิต · ' : '') +
+          fmtNum(Object.keys(people).length) + ' คนบันทึก'
+        : 'ยังไม่มีบันทึก') +
     bx('doing', 'ดำเนินการอยู่', 'warn', nDoing, nDoing ? 'รอฝ่ายอื่นอยู่ ' + fmtNum(nWait) + ' เรื่อง' : 'ไม่มีเรื่องค้าง') +
     bx('done', 'เสร็จแล้ว', 'good', nDone, base.length ? Math.round((nDone * 100) / base.length) + '% ของทั้งหมด' : '—') +
   '</div>';
@@ -293,7 +302,8 @@ function cardHtml(e: Entry): string {
     : '';
   const edit = e.canEdit
     ? '<button type="button" class="btn-mini btn-text il-edit" data-il-edit="' + e.id + '"' +
-        ' aria-label="' + esc('แก้ไขบันทึกยูนิต ' + e.unit + ' ของ ' + e.byName) + '">' + icon(ICON_FOR.edit) + 'แก้ไข</button>'
+        ' aria-label="' + esc('แก้ไขบันทึก' + (lastData && e.unit === lastData.allUnits ? e.unit : 'ยูนิต ' + e.unit) +
+          ' ของ ' + e.byName) + '">' + icon(ICON_FOR.edit) + 'แก้ไข</button>'
     : '';
   const more = moreKind
     ? '<button type="button" class="btn-mini btn-text il-more' + (moreKind === 'mobile' ? ' il-more-m' : '') + '"' +
@@ -567,6 +577,12 @@ function openEditor(container: HTMLElement, e: Entry | null): void {
   const unitList = d.units.slice();
   if (v.unit && unitList.indexOf(v.unit) < 0) unitList.unshift(v.unit);
   if (e && e.unit && unitList.indexOf(e.unit) < 0) unitList.unshift(e.unit);
+  // "ภาพรวมทุกยูนิต" อยู่บนสุดเสมอ — ยกเว้นตอนโหลดรายชื่อยูนิตไม่ได้ (ช่องเป็นแบบพิมพ์เอง พิมพ์คำนี้ได้)
+  if (d.allUnits && unitList.length) {
+    const at = unitList.indexOf(d.allUnits);
+    if (at >= 0) unitList.splice(at, 1);
+    unitList.unshift(d.allUnits);
+  }
   const minDate = e && e.date < addDays(d.today, -366) ? e.date : addDays(d.today, -366);
 
   const unitField = unitList.length

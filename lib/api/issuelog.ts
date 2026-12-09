@@ -18,6 +18,8 @@ import {
 
 /** ตัวเลือก "ประสานงานกับใคร" — ชื่อตรงกับ ROLE_LABEL ของแต่ละตำแหน่ง (exec = CEO) */
 export const COORD_ROLES = ['Head admin', 'Deputy admin', 'CT-FB', 'Graphic', 'CEO', 'ADS', 'Data Support'];
+/** ตัวเลือกยูนิตพิเศษ = เรื่องที่ไม่ได้เป็นของยูนิตใดยูนิตหนึ่ง (พีสั่ง 9 ธ.ค. 69) — ไม่อยู่ในหน้าจับคู่ยูนิต จึงรับแยก */
+export const ALL_UNITS = 'ภาพรวมทุกยูนิต';
 /** หลักฐาน = ลิงก์ Canva เท่านั้น (พีเลือก 27 พ.ย.) — https เท่านั้น จึงไม่มีทางเป็น javascript: ตอนวาดเป็นลิงก์ */
 const CANVA_RE = /^https:\/\/(www\.)?canva\.(com|link)\/\S+$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -168,6 +170,11 @@ async function units_(): Promise<UnitInfo> {
   return v;
 }
 
+/** ยูนิตเริ่มต้นในฟอร์ม = ยูนิตที่บัญชีนี้ถูกจับคู่ไว้ในหน้าจับคู่ยูนิต (หลายยูนิต = อันแรก · ไม่มี = '') */
+function defaultUnitOf_(u: UnitInfo, me: { adminUserId?: string | null }): string {
+  return ((me.adminUserId && u.unitsOfAdmin[me.adminUserId]) || []).slice().sort(unitSort_)[0] || '';
+}
+
 /* ---------------- แถว DB → ของที่ส่งให้หน้าเว็บ ---------------- */
 
 export interface IssueEntry {
@@ -248,7 +255,7 @@ async function cleanInput_(p: any, keep: { unit: string; date: string }): Promis
   // ยูนิตต้องมีในหน้าจับคู่ยูนิต — ยกเว้นค่าเดิมของบันทึกที่กำลังแก้ (ยูนิตถูกลบจาก U Map ทีหลัง ต้องยังแก้เรื่องอื่นได้)
   // ดึง U Map ไม่ได้/ยังไม่มียูนิตเลย = รับรหัสที่หน้าตาเป็นรหัสยูนิต (ไม่ให้บันทึกไม่ได้ทั้งทีมเพราะหน้าอื่นล่ม)
   const { units } = await units_();
-  if (unit !== keep.unit) {
+  if (unit !== keep.unit && unit !== ALL_UNITS) {
     if (units.length ? units.indexOf(unit) < 0 : !/^[A-Za-z0-9][A-Za-z0-9 _-]{0,23}$/.test(unit)) {
       err_('ไม่พบยูนิตนี้ในหน้าจับคู่ยูนิต');
     }
@@ -366,10 +373,15 @@ async function list_(p: any, me: Me) {
   let stamp = { key: '', total: 0 };
   let uInfo: UnitInfo = { units: [], unitsOfAdmin: {} };
   try {
-    stamp = await stamp_(r, me);
-    // รีเฟรชอัตโนมัติ + ไม่มีอะไรเปลี่ยน = ไม่ส่งรายการซ้ำ (หน้าเว็บใช้ของที่วาดอยู่ต่อ) — ไม่แตะ U Map ด้วย
+    // รายชื่อยูนิตอยู่ในลายนิ้วมือด้วย — เดิมไม่อยู่ ทีมเพิ่มยูนิตใหม่ในหน้าจับคู่ยูนิต (U6 / U30, 9 ธ.ค. 69)
+    // แล้วหน้าที่เปิดค้างไว้ได้ "ไม่มีอะไรเปลี่ยน" ทุกรอบ ฟอร์มจึงไม่มียูนิตใหม่จนกว่าจะกดรีเฟรชเบราว์เซอร์
+    // units_ จำไว้ 5 นาทีต่อเครื่อง จึงไม่ได้อ่าน U Map ทุกรอบรีเฟรช
+    [stamp, uInfo] = await Promise.all([stamp_(r, me), units_()]);
+    // + ยูนิตเริ่มต้นของคนที่เปิด (ย้ายแอดมินไปยูนิตอื่นในหน้าจับคู่ยูนิต ฟอร์มก็ตามทัน)
+    stamp.key += '|' + uInfo.units.join(',') + '|' + defaultUnitOf_(uInfo, me);
+    // รีเฟรชอัตโนมัติ + ไม่มีอะไรเปลี่ยน = ไม่ส่งรายการซ้ำ (หน้าเว็บใช้ของที่วาดอยู่ต่อ)
     if (p.since && String(p.since) === stamp.key) return { unchanged: true, stamp: stamp.key };
-    [rows, srows, uInfo] = await Promise.all([newestRows_(r), staleRows_(r), units_()]);
+    [rows, srows] = await Promise.all([newestRows_(r), staleRows_(r)]);
   } catch (e) {
     if (!isMissingTable_(e)) err_('โหลดบันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 500);
     missing = true;
@@ -379,6 +391,7 @@ async function list_(p: any, me: Me) {
     today,
     range: r,
     units: uInfo.units,
+    allUnits: ALL_UNITS,
     coordOptions: COORD_ROLES,
     me: {
       name: me.name,
@@ -388,7 +401,7 @@ async function list_(p: any, me: Me) {
       canAdd: me.canAdd,
       canEditAll: me.canEditAll,
       // ยูนิตเริ่มต้นในฟอร์ม = ยูนิตที่บัญชีนี้ถูกจับคู่ไว้ในหน้าจับคู่ยูนิต (หลายยูนิต = อันแรก · ไม่มี = ให้เลือกเอง)
-      defaultUnit: ((me.adminUserId && uInfo.unitsOfAdmin[me.adminUserId]) || []).slice().sort(unitSort_)[0] || '',
+      defaultUnit: defaultUnitOf_(uInfo, me),
     },
   };
   if (missing) {
