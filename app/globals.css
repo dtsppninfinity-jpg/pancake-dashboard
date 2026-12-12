@@ -4746,6 +4746,10 @@ span.us-field-err[hidden], span.um-field-err[hidden] { display: none; }
   background: var(--surface); color: var(--blue-ink); font-size: var(--fs-3); font-weight: 600; text-decoration: none;
 }
 .il-ev:hover { border-color: var(--blue); }
+/* ป้ายปุ่มลิงก์: เต็มเสมอ ยกเว้นการ์ดที่มีทั้ง Canva + Google Drive บนมือถือ = ป้ายสั้น (PE-223) */
+.il-ev-short { display: none; }
+.il-ev.il-ev2 .il-ev-long { display: none; }
+.il-ev.il-ev2 .il-ev-short { display: inline; }
 .card.il-emptycard .state { padding-top: var(--sp-5); padding-bottom: var(--sp-5); }
 /* เรื่องที่เพิ่งบันทึก — กรอบม่วงจางหายใน 1.6 วิ ให้รู้ว่ามันไปอยู่ตรงไหนของรายการ */
 .card.il-card.il-flash { animation: il-flash 1.6s ease-out; }
@@ -4800,6 +4804,8 @@ span.us-field-err[hidden], span.um-field-err[hidden] { display: none; }
   .il-bx-sub { display: block; }
   .il-bx-n { font-size: var(--fs-8); }
   .il-row2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .il-ev.il-ev2 .il-ev-long { display: inline; }
+  .il-ev.il-ev2 .il-ev-short { display: none; }
   /* ปุ่มลบชิดซ้ายสุด ห่างจากปุ่มบันทึก */
   .modal-actions .btn.il-del { margin-right: auto; }
 }

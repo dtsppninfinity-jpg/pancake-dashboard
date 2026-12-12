@@ -22,8 +22,12 @@ export const COORD_ROLES = ['Head admin', 'Deputy admin', 'CT-FB', 'Graphic', 'C
 export const ALL_UNITS = 'ภาพรวมทุกยูนิต';
 /** หลักฐาน = ลิงก์ Canva เท่านั้น (พีเลือก 27 พ.ย.) — https เท่านั้น จึงไม่มีทางเป็น javascript: ตอนวาดเป็นลิงก์ */
 const CANVA_RE = /^https:\/\/(www\.)?canva\.(com|link)\/\S+$/i;
+/** ลิงก์ Google Drive แยกช่องจาก Canva (พีสั่ง 12 ธ.ค. 69 · PE-223) — ไฟล์/โฟลเดอร์ใน Drive + Docs/Sheets/Slides (docs.google.com)
+ *  https เท่านั้น และต้องมี / ต่อท้ายโดเมนทันที (กัน drive.google.com.evil.com / drive.google.com@evil.com)
+ *  ไม่รับ docs.google.com/url?q=… (ตัวพาไปเว็บอื่นของ Google — ปุ่มบนการ์ดจะพาออกนอก Drive) */
+const DRIVE_RE = /^https:\/\/(drive|docs)\.google\.com\/(?!url(?:[?#/]|$))\S+$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const MAX_LEN = { problem: 2000, firstFix: 2000, fixDetail: 4000, evidence: 500 };
+const MAX_LEN = { problem: 2000, firstFix: 2000, fixDetail: 4000, evidence: 500, drive: 500 };
 /** เลือกช่วงเองได้ยาวสุดกี่วัน · ย้อนหลังได้ไกลสุดกี่วัน (กันพิมพ์ปีผิด เช่น 2016) */
 const MAX_RANGE_DAYS = 92;
 const MAX_BACKDATE_DAYS = 366;
@@ -32,7 +36,7 @@ const MAX_BACKDATE_DAYS = 366;
 const ROW_CAP = 2000;
 /** เรื่องที่ยังไม่เสร็จจากก่อนช่วงที่เลือก — เอาล่าสุดเท่านี้ */
 const STALE_LIMIT = 100;
-const COLS = 'id,log_date,unit,problem,first_fix,fix_detail,evidence_url,coord_roles,status,done_at,' +
+const COLS = 'id,log_date,unit,problem,first_fix,fix_detail,evidence_url,drive_url,coord_roles,status,done_at,' +
   'created_by,created_by_name,created_at,updated_by_name,updated_at';
 
 /** pnCode = รหัสให้หน้าเว็บแยกกรณี (conflict = มีคนแก้ตัดหน้า · gone = ถูกลบไปแล้ว) — route ส่งต่อเฉพาะตัวนี้ */
@@ -185,6 +189,7 @@ export interface IssueEntry {
   firstFix: string;
   fixDetail: string;
   evidence: string;
+  drive: string;         // ลิงก์ Google Drive หรือ ''
   coord: string[];
   status: 'doing' | 'done';
   byName: string;
@@ -214,6 +219,7 @@ function toEntry_(r: any, me: Me): IssueEntry {
     firstFix: String(r.first_fix || ''),
     fixDetail: String(r.fix_detail || ''),
     evidence: String(r.evidence_url || ''),
+    drive: String(r.drive_url || ''),
     coord: Array.isArray(r.coord_roles) ? r.coord_roles.map(String) : [],
     status: r.status === 'done' ? 'done' : 'doing',
     byName: String(r.created_by_name || '') || 'ไม่ทราบชื่อ',
@@ -239,11 +245,11 @@ function cleanText_(v: unknown, max: number, field: string): string {
 
 interface CleanInput {
   log_date: string; unit: string; problem: string; first_fix: string; fix_detail: string;
-  evidence_url: string; coord_roles: string[]; status: 'doing' | 'done';
+  evidence_url: string; drive_url: string; coord_roles: string[]; status: 'doing' | 'done';
 }
 
 /** keep = ค่าเดิมของบันทึกที่กำลังแก้ (เพิ่มใหม่ = ค่าว่าง) — ค่าเดิมผ่านเสมอ แม้กติกาจะเปลี่ยนไปแล้ว */
-async function cleanInput_(p: any, keep: { unit: string; date: string }): Promise<CleanInput> {
+async function cleanInput_(p: any, keep: { unit: string; date: string; drive: string }): Promise<CleanInput> {
   const today = todayBkk_();
   const d = String(p.date || '').trim();
   if (!isRealDate_(d)) err_('วันที่ไม่ถูกต้อง');
@@ -271,6 +277,13 @@ async function cleanInput_(p: any, keep: { unit: string; date: string }): Promis
     if (evidence_url.length > MAX_LEN.evidence) err_('ลิงก์หลักฐานยาวเกินไป');
     if (!CANVA_RE.test(evidence_url)) err_('หลักฐานต้องเป็นลิงก์ Canva ที่ขึ้นต้นด้วย https://www.canva.com หรือ https://canva.link');
   }
+  // ไม่ส่งช่อง drive มาเลย = คงค่าเดิม (ไม่ใช่ล้าง) — หน้าเว็บที่เปิดค้างตั้งแต่ก่อนมีช่องนี้ยังเป็นโค้ดเก่า
+  // ถ้าตีความว่า "ล้าง" คนที่กดแก้จากหน้าเก่าจะลบลิงก์ Drive ที่คนอื่นเพิ่งใส่ไปโดยไม่รู้ตัว
+  const drive_url = p.drive === undefined ? keep.drive : String(p.drive || '').trim();
+  if (drive_url && drive_url !== keep.drive) {
+    if (drive_url.length > MAX_LEN.drive) err_('ลิงก์ Google Drive ยาวเกินไป');
+    if (!DRIVE_RE.test(drive_url)) err_('ช่อง Google Drive ต้องเป็นลิงก์ที่ขึ้นต้นด้วย https://drive.google.com หรือ https://docs.google.com');
+  }
 
   // ตัวเลือกที่ไม่รู้จักทิ้งเงียบๆ · เรียงตามลำดับมาตรฐานเสมอ (ไม่ขึ้นกับลำดับที่กด)
   const picked: string[] = Array.isArray(p.coord) ? p.coord.map(String) : [];
@@ -279,7 +292,7 @@ async function cleanInput_(p: any, keep: { unit: string; date: string }): Promis
   const st = String(p.status || 'doing');
   if (st !== 'doing' && st !== 'done') err_('สถานะไม่ถูกต้อง');
 
-  return { log_date: d, unit, problem, first_fix, fix_detail, evidence_url, coord_roles, status: st as 'doing' | 'done' };
+  return { log_date: d, unit, problem, first_fix, fix_detail, evidence_url, drive_url, coord_roles, status: st as 'doing' | 'done' };
 }
 
 function cleanId_(v: unknown): number {
@@ -421,7 +434,7 @@ async function list_(p: any, me: Me) {
 
 async function create_(p: any, me: Me) {
   if (!me.canAdd) err_('บัญชีนี้ดูบันทึกได้อย่างเดียว', 403);
-  const v = await cleanInput_(p, { unit: '', date: '' });
+  const v = await cleanInput_(p, { unit: '', date: '', drive: '' });
   const now = new Date().toISOString();
   const { data, error } = await db.from('issue_logs').insert({
     ...v,
@@ -442,7 +455,9 @@ async function update_(p: any, me: Me) {
   if (!me.canAdd) err_('บัญชีนี้ดูบันทึกได้อย่างเดียว', 403);
   const id = cleanId_(p.id);
   const row = await loadForWrite_(id, p.ver, me);
-  const v = await cleanInput_(p, { unit: String(row.unit || ''), date: String(row.log_date || '').slice(0, 10) });
+  const v = await cleanInput_(p, {
+    unit: String(row.unit || ''), date: String(row.log_date || '').slice(0, 10), drive: String(row.drive_url || ''),
+  });
   const now = new Date().toISOString();
   // เวลาที่เสร็จ = ตอนที่เปลี่ยนเป็นเสร็จครั้งแรก — แก้ข้อความทีหลังเวลาเดิมไม่เลื่อน · เปลี่ยนกลับเป็นดำเนินการอยู่ = ล้าง
   const done_at = v.status === 'done' ? (row.status === 'done' && row.done_at ? row.done_at : now) : null;

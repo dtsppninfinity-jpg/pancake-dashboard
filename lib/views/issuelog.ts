@@ -23,6 +23,8 @@ interface Entry {
   firstFix: string;
   fixDetail: string;
   evidence: string;
+  /** ลิงก์ Google Drive หรือ '' (แยกช่องจาก Canva · PE-223) */
+  drive: string;
   coord: string[];
   status: 'doing' | 'done';
   byName: string;
@@ -68,7 +70,7 @@ type Status = 'doing' | 'done';
 
 interface FormVals {
   date: string; unit: string; problem: string; firstFix: string; fixDetail: string;
-  evidence: string; coord: string[]; status: Status;
+  evidence: string; drive: string; coord: string[]; status: Status;
 }
 
 /* ---------------- สถานะของหน้า (อยู่ข้ามการสลับเมนู) ---------------- */
@@ -90,7 +92,11 @@ let qTimer: ReturnType<typeof setTimeout> | null = null;
 const LIM = 110;
 /** ต้องตรงกับ CANVA_RE ใน lib/api/issuelog.ts — เซิร์ฟเวอร์ตรวจซ้ำและเป็นคนตัดสินจริง */
 const CANVA_RE = /^https:\/\/(www\.)?canva\.(com|link)\/\S+$/i;
-const MAX_LEN = { problem: 2000, firstFix: 2000, fixDetail: 4000, evidence: 500 };
+/** ต้องตรงกับ DRIVE_RE ใน lib/api/issuelog.ts */
+const DRIVE_RE = /^https:\/\/(drive|docs)\.google\.com\/(?!url(?:[?#/]|$))\S+$/i;
+const MAX_LEN = { problem: 2000, firstFix: 2000, fixDetail: 4000, evidence: 500, drive: 500 };
+const CANVA_MSG = 'ต้องเป็นลิงก์ Canva ที่ขึ้นต้นด้วย https://www.canva.com หรือ https://canva.link';
+const DRIVE_MSG = 'ต้องเป็นลิงก์ Google Drive ที่ขึ้นต้นด้วย https://drive.google.com หรือ https://docs.google.com';
 const TH_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 /** สระบน/ล่าง/วรรณยุกต์ไทย — ห้ามตัดข้อความหน้าตัวพวกนี้ ไม่งั้นพยัญชนะท้ายเสียวรรณยุกต์ */
 const TH_MARK = /[ัิ-ฺ็-๎]/;
@@ -294,12 +300,17 @@ function cardHtml(e: Entry): string {
     (e.coord.length
       ? e.coord.map((c) => '<span class="badge brand il-co-chip">' + esc(c) + '</span>').join('')
       : '<span class="il-none">ไม่ได้ประสานงาน</span>');
-  // ลิงก์ที่ไม่ใช่ Canva ไม่วาดเป็นลิงก์ (เซิร์ฟเวอร์กันไว้แล้ว — กันซ้ำอีกชั้น)
-  const ev = CANVA_RE.test(e.evidence)
-    ? '<a class="il-ev" href="' + esc(e.evidence) + '" target="_blank" rel="noopener noreferrer">' +
-        icon(ICON_FOR.link, { size: 16 }) + '<span>ดูหลักฐาน (Canva)</span>' + icon(ICON_FOR.open, { size: 14 }) +
-        '<span class="sr-only"> เปิดในแท็บใหม่</span></a>'
-    : '';
+  // ลิงก์ที่ไม่ตรงชนิดของช่องไม่วาดเป็นลิงก์ (เซิร์ฟเวอร์กันไว้แล้ว — กันซ้ำอีกชั้น)
+  // มีทั้งสองปุ่ม + จอมือถือ = ป้ายสั้น (Canva / Google Drive) ให้สองปุ่มอยู่แถวเดียว — ป้ายเต็มแล้วตกเป็น 3 แถว
+  const hasCanva = CANVA_RE.test(e.evidence), hasDrive = !!e.drive && DRIVE_RE.test(e.drive);
+  // aria-label = ป้ายเต็มเสมอ — ป้ายสั้นบนมือถือยังอ่านออกเสียงครบ ("ดูหลักฐาน (Canva) เปิดในแท็บใหม่")
+  const linkBtn = (url: string, ic: string, label: string, short: string) =>
+    '<a class="il-ev' + (hasCanva && hasDrive ? ' il-ev2' : '') + '" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"' +
+      ' aria-label="' + esc(label + ' เปิดในแท็บใหม่') + '">' +
+      icon(ic, { size: 16 }) + '<span class="il-ev-long">' + label + '</span><span class="il-ev-short">' + short + '</span>' +
+      icon(ICON_FOR.open, { size: 14 }) + '</a>';
+  const ev = (hasCanva ? linkBtn(e.evidence, ICON_FOR.link, 'ดูหลักฐาน (Canva)', 'Canva') : '') +
+    (hasDrive ? linkBtn(e.drive, 'files', 'ดูไฟล์ (Google Drive)', 'Google Drive') : '');
   const edit = e.canEdit
     ? '<button type="button" class="btn-mini btn-text il-edit" data-il-edit="' + e.id + '"' +
         ' aria-label="' + esc('แก้ไขบันทึก' + (lastData && e.unit === lastData.allUnits ? e.unit : 'ยูนิต ' + e.unit) +
@@ -525,13 +536,14 @@ function serverErrField(msg: string): string {
   if (/ปัญหาที่เจอ/.test(msg)) return 'il-e-problem';
   if (/แนวทาง/.test(msg)) return 'il-e-first';
   if (/รายละเอียด/.test(msg)) return 'il-e-detail';
+  if (/Google Drive/.test(msg)) return 'il-e-drv';
   if (/หลักฐาน|ลิงก์/.test(msg)) return 'il-e-ev';
   return 'il-e-form';
 }
 
 function sameVals(a: FormVals, b: FormVals): boolean {
   return a.date === b.date && a.unit === b.unit && a.problem === b.problem && a.firstFix === b.firstFix &&
-    a.fixDetail === b.fixDetail && a.evidence === b.evidence && a.status === b.status &&
+    a.fixDetail === b.fixDetail && a.evidence === b.evidence && a.drive === b.drive && a.status === b.status &&
     a.coord.slice().sort().join('|') === b.coord.slice().sort().join('|');
 }
 
@@ -563,9 +575,9 @@ function openEditor(container: HTMLElement, e: Entry | null): void {
   const key = isNew ? 'new' : 'id:' + e!.id;
   const initial: FormVals = e
     ? { date: e.date, unit: e.unit, problem: e.problem, firstFix: e.firstFix, fixDetail: e.fixDetail,
-        evidence: e.evidence, coord: e.coord.slice(), status: e.status }
+        evidence: e.evidence, drive: e.drive || '', coord: e.coord.slice(), status: e.status }
     : { date: d.today, unit: me.defaultUnit && d.units.indexOf(me.defaultUnit) >= 0 ? me.defaultUnit : '',
-        problem: '', firstFix: '', fixDetail: '', evidence: '', coord: [], status: 'doing' };
+        problem: '', firstFix: '', fixDetail: '', evidence: '', drive: '', coord: [], status: 'doing' };
   const own = Object.prototype.hasOwnProperty.call(drafts, key) ? drafts[key] : null;
   const fromDraft = own ? own.v : null;
   // ข้อความค้างของการแก้ แต่บันทึกถูกคนอื่นแก้ไปแล้วหลังจากนั้น — คืนข้อความให้ แต่เตือนให้ตรวจก่อนบันทึกทับ
@@ -644,13 +656,24 @@ function openEditor(container: HTMLElement, e: Entry | null): void {
           ' placeholder="แก้จริงยังไง ผลเป็นยังไง" data-help="il-e-detail-help" aria-describedby="il-e-detail-help">' + esc(v.fixDetail) + '</textarea>' +
         '<small class="il-help" id="il-e-detail-help">ยังแก้ไม่เสร็จ เว้นไว้ก่อนได้ แล้วค่อยกลับมากรอก</small>' +
         fieldErrSlot('il-e-detail') + '</label>' +
-      '<label class="adm-field"><span>หลักฐาน <span class="il-opt">(ลิงก์ Canva · ไม่บังคับ)</span></span>' +
-        '<span class="search-box il-url">' + icon(ICON_FOR.link) +
-          '<input type="url" inputmode="url" class="input" id="il-e-ev" value="' + esc(v.evidence) + '" maxlength="' + MAX_LEN.evidence + '"' +
-            ' placeholder="https://www.canva.com/design/..." autocomplete="off" autocapitalize="none" spellcheck="false"' +
-            ' data-help="il-e-ev-help" aria-describedby="il-e-ev-help"></span>' +
-        '<small class="il-help" id="il-e-ev-help">ใน Canva ตั้งแชร์เป็น "ทุกคนที่มีลิงก์ดูได้" ก่อนวาง ไม่งั้นฝ่ายอื่นกดเปิดไม่ได้</small>' +
-        fieldErrSlot('il-e-ev') + '</label>' +
+      // หลักฐาน 2 ช่อง: Canva / Google Drive (PE-223) — ไม่บังคับทั้งคู่ ใส่ช่องเดียวหรือทั้งสองช่องก็ได้
+      '<fieldset class="il-fs"><legend>หลักฐาน <span class="il-opt">(ไม่บังคับ · ใส่ช่องเดียวหรือทั้งสองช่องก็ได้)</span></legend>' +
+        '<div class="il-row2">' +
+          '<label class="adm-field"><span>ลิงก์ Canva</span>' +
+            '<span class="search-box il-url">' + icon(ICON_FOR.link) +
+              '<input type="url" inputmode="url" class="input" id="il-e-ev" value="' + esc(v.evidence) + '"' +
+                ' placeholder="https://www.canva.com/design/..." autocomplete="off" autocapitalize="none" spellcheck="false"' +
+                ' data-help="il-e-ev-help" aria-describedby="il-e-ev-help"></span>' +
+            fieldErrSlot('il-e-ev') + '</label>' +
+          '<label class="adm-field"><span>ลิงก์ Google Drive</span>' +
+            '<span class="search-box il-url">' + icon('files') +
+              '<input type="url" inputmode="url" class="input" id="il-e-drv" value="' + esc(v.drive) + '"' +
+                ' placeholder="https://drive.google.com/..." autocomplete="off" autocapitalize="none" spellcheck="false"' +
+                ' data-help="il-e-ev-help" aria-describedby="il-e-ev-help"></span>' +
+            fieldErrSlot('il-e-drv') + '</label>' +
+        '</div>' +
+        '<small class="il-help" id="il-e-ev-help">ตั้งแชร์เป็น "ทุกคนที่มีลิงก์ดูได้" ก่อนวาง ไม่งั้นฝ่ายอื่นกดเปิดไม่ได้</small>' +
+      '</fieldset>' +
       '<fieldset class="il-fs"><legend>ประสานงานกับใคร <span class="il-opt">(เลือกได้หลายฝ่าย · ไม่ได้ประสานก็ไม่ต้องเลือก)</span></legend>' +
         '<div class="il-coord">' + coordBtns + '</div></fieldset>' +
       '<fieldset class="il-fs"><legend>สถานะ</legend>' +
@@ -676,7 +699,7 @@ function openEditor(container: HTMLElement, e: Entry | null): void {
   // จับช่องไว้ตั้งแต่ตอนเปิด — ตอน onClose หน้าต่างถูกถอดออกจากหน้าแล้ว แต่ช่องที่จับไว้ยังอ่านค่าได้
   const $ = (id: string) => document.getElementById(id) as HTMLInputElement | null;
   const elDate = $('il-e-date'), elUnit = $('il-e-unit'), elProblem = $('il-e-problem');
-  const elFirst = $('il-e-first'), elDetail = $('il-e-detail'), elEv = $('il-e-ev');
+  const elFirst = $('il-e-first'), elDetail = $('il-e-detail'), elEv = $('il-e-ev'), elDrv = $('il-e-drv');
   const root = document.getElementById('modal-root');
   const modal = root ? (root.querySelector('.il-modal') as HTMLElement | null) : null;
   let status: Status = v.status;
@@ -690,6 +713,7 @@ function openEditor(container: HTMLElement, e: Entry | null): void {
     firstFix: (elFirst && elFirst.value) || '',
     fixDetail: (elDetail && elDetail.value) || '',
     evidence: ((elEv && elEv.value) || '').trim(),
+    drive: ((elDrv && elDrv.value) || '').trim(),
     coord: d.coordOptions.filter((c) => coord.indexOf(c) >= 0),
     status,
   });
@@ -698,7 +722,7 @@ function openEditor(container: HTMLElement, e: Entry | null): void {
   /** ข้อความค้างแยกช่องต่อฟอร์ม (เรื่องใหม่ 1 ช่อง + บันทึกละ 1 ช่อง) — ปิดฟอร์มหนึ่งต้องไม่ทับของอีกฟอร์ม */
   function keepDraft(): void {
     const cur = read();
-    const typed = !!(cur.problem.trim() || cur.firstFix.trim() || cur.fixDetail.trim() || cur.evidence);
+    const typed = !!(cur.problem.trim() || cur.firstFix.trim() || cur.fixDetail.trim() || cur.evidence || cur.drive);
     if (typed && !sameVals(cur, initial)) drafts[key] = { ver: baseVer, v: cur };
     else delete drafts[key];
   }
@@ -727,7 +751,7 @@ function openEditor(container: HTMLElement, e: Entry | null): void {
   }
   // พิมพ์แก้แล้วข้อความแดงของช่องนั้นหายเอง
   [['il-e-unit', 'change'], ['il-e-unit', 'input'], ['il-e-problem', 'input'], ['il-e-first', 'input'],
-    ['il-e-detail', 'input'], ['il-e-ev', 'input']].forEach(([id, evName]) => {
+    ['il-e-detail', 'input'], ['il-e-ev', 'input'], ['il-e-drv', 'input']].forEach(([id, evName]) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener(evName, () => { setFieldErr(id, ''); setFieldErr('il-e-form', ''); });
   });
@@ -766,7 +790,7 @@ function openEditor(container: HTMLElement, e: Entry | null): void {
   const saveBtn = document.getElementById('il-e-save');
   if (saveBtn) {
     saveBtn.addEventListener('click', async () => {
-      ['il-e-date', 'il-e-unit', 'il-e-problem', 'il-e-first', 'il-e-detail', 'il-e-ev', 'il-e-form'].forEach((id) => setFieldErr(id, ''));
+      ['il-e-date', 'il-e-unit', 'il-e-problem', 'il-e-first', 'il-e-detail', 'il-e-ev', 'il-e-drv', 'il-e-form'].forEach((id) => setFieldErr(id, ''));
       const vals = read();
       // ตรวจเบื้องต้นก่อนส่ง (กติกาเดียวกับเซิร์ฟเวอร์ — เซิร์ฟเวอร์ตรวจซ้ำและเป็นคนตัดสินจริง)
       let bad = false;
@@ -774,8 +798,16 @@ function openEditor(container: HTMLElement, e: Entry | null): void {
       else if (vals.date > d.today) { setFieldErr('il-e-date', 'เลือกวันที่ล่วงหน้าไม่ได้'); bad = true; }
       if (!vals.unit) { setFieldErr('il-e-unit', 'เลือกยูนิตก่อนบันทึก'); bad = true; }
       if (!vals.problem.trim()) { setFieldErr('il-e-problem', 'กรอกปัญหาที่เจอก่อนบันทึก'); bad = true; }
-      if (vals.evidence && !CANVA_RE.test(vals.evidence)) {
-        setFieldErr('il-e-ev', 'ต้องเป็นลิงก์ Canva ที่ขึ้นต้นด้วย https://www.canva.com หรือ https://canva.link');
+      // ช่องลิงก์ไม่ใส่ maxlength — ใส่แล้ววางลิงก์ยาวจะถูกตัดเงียบๆ เหลือลิงก์เสียที่ยังผ่านด่าน · ยาวเกินบอกตรงๆ แทน
+      if (vals.evidence.length > MAX_LEN.evidence) { setFieldErr('il-e-ev', 'ลิงก์ยาวเกินไป (เกิน ' + MAX_LEN.evidence + ' ตัวอักษร)'); bad = true; }
+      else if (vals.evidence && !CANVA_RE.test(vals.evidence)) {
+        // วางลิงก์ Drive ผิดช่อง — บอกให้ย้ายไปช่องข้างๆ แทนที่จะบอกแค่ว่าผิด
+        setFieldErr('il-e-ev', DRIVE_RE.test(vals.evidence) ? 'ลิงก์ Google Drive ให้วางในช่อง Google Drive' : CANVA_MSG);
+        bad = true;
+      }
+      if (vals.drive.length > MAX_LEN.drive) { setFieldErr('il-e-drv', 'ลิงก์ยาวเกินไป (เกิน ' + MAX_LEN.drive + ' ตัวอักษร)'); bad = true; }
+      else if (vals.drive && !DRIVE_RE.test(vals.drive)) {
+        setFieldErr('il-e-drv', CANVA_RE.test(vals.drive) ? 'ลิงก์ Canva ให้วางในช่อง Canva' : DRIVE_MSG);
         bad = true;
       }
       if (bad) {
