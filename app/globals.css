@@ -3429,13 +3429,10 @@ table.tbl td, .t-num, .stat-value, .sr-card .big, .sr-chbox .v, .tile b, .pgs-it
    ต้องทาพื้นแถวรวมทับให้เป็นสีเดียวกันทั้งแถว ไม่งั้นช่อง "รวมทั้งตาราง" เป็นก้อนขาวแปลกตา */
 #view-sales table.tbl.sr-unit-tbl tr.tbl-total > td { background-color: var(--surface-2); }
 #view-sales table.tbl.sr-unit-tbl tr.tbl-total .sr-prog { justify-content: flex-end; }
-/* ช่อง "คนทัก/ปิดได้": เลขหลัง / จางลงหนึ่งระดับให้เห็นว่าเลขหลักคือคนทัก · ไม่ตัดบรรทัดกลางคู่ตัวเลข */
-#view-sales table.tbl.sr-unit-tbl td.num:has(> .sr-closed) { white-space: nowrap; }
-#view-sales table.tbl.sr-unit-tbl .sr-closed { color: var(--text-2); }
 
 @media (min-width: 900px) {
   /* หัวตารางค้าง (.tbl-sticky) ต้องปลด overflow ของกล่องห่อตาราง ซึ่งทำได้เฉพาะตอนตารางพอดีการ์ด
-     900–1199 (มีเมนูซ้าย) การ์ดกว้างราว 600–900px แคบกว่าตาราง 11 คอลัมน์ → ถ้าปลด ตารางจะล้นออกนอกการ์ด
+     900–1199 (มีเมนูซ้าย) การ์ดกว้างราว 600–900px แคบกว่าตาราง 12 คอลัมน์ → ถ้าปลด ตารางจะล้นออกนอกการ์ด
      จึงคงการเลื่อนแนวนอนไว้ช่วงนี้ แล้วเปิดหัวค้างตั้งแต่ 1200 (วัดแล้วตารางพอดีการ์ด) */
   #view-sales :is(.table-scroll, .sx-scroll):has(> table.sr-unit-tbl.tbl-sticky) { overflow-x: auto; }
   #view-sales table.tbl.sr-unit-tbl.tbl-sticky thead th { position: static; box-shadow: none; }
@@ -3445,9 +3442,11 @@ table.tbl td, .t-num, .stat-value, .sr-card .big, .sr-chbox .v, .tile b, .pgs-it
   #view-sales table.tbl.sr-unit-tbl.tbl-sticky thead th { position: sticky; box-shadow: inset 0 -1px 0 var(--border); }
   /* ช่อง "คนทัก/ปิดได้" (29 ก.ย. 69) ทำให้ตารางกว้างขึ้น ~36px — จอ 1200 + ช่วงยาว (ตัวเลขหลักหมื่น/สิบล้าน) ตารางเกินการ์ด
      และเพราะช่วงนี้ปลด overflow ให้หัวค้าง ทั้งหน้าจึงเลื่อนแนวนอนได้ 28px (วัด 8 ต.ค. ช่วง 30 วัน)
-     ลดระยะซ้าย-ขวาในช่องเหลือ 8px (11 คอลัมน์ = คืนมา 88px) — จอกว้างกว่านี้ตารางยืดเต็มการ์ดอยู่แล้ว ไม่เห็นความต่าง */
+     ลดระยะซ้าย-ขวาในช่องเหลือ 8px (11 คอลัมน์ = คืนมา 88px) — จอกว้างกว่านี้ตารางยืดเต็มการ์ดอยู่แล้ว ไม่เห็นความต่าง
+     20 ธ.ค. 69 แยก "คนทัก/ปิดได้" เป็น 2 คอลัมน์ (12 คอลัมน์) → จอ 1200 ช่วง 30 วัน ตารางล้นขอบการ์ด 8px (วัดแล้ว)
+     ลดเหลือ 6px คืนมาอีก 48px · ตัวเลขชิดขวาและหัวคอลัมน์กว้างกว่าตัวเลข ระยะห่างระหว่างตัวเลขจริงจึงยังเกิน 12px */
   #view-sales table.tbl.sr-unit-tbl th,
-  #view-sales table.tbl.sr-unit-tbl td { padding-left: var(--sp-2); padding-right: var(--sp-2); }
+  #view-sales table.tbl.sr-unit-tbl td { padding-left: 6px; padding-right: 6px; }
 }
 
 /* ---------- หน้าต่างของหน้ายอดขาย (อยู่ใน #modal-root) — แทน style="" ที่เคยใส่ทีละจุด ---------- */

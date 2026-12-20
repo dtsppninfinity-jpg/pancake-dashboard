@@ -920,10 +920,10 @@ function unitTableHtml_(units: any[], showAttain: boolean): string {
       '<td class="num" data-sort="' + sv_(u.roas) + '">' + (u.roas === null || u.roas === undefined ? dash() : tintVal(roasFmt(u.roas), salesRoasKind(u.roas))) + '</td>' +
       '<td class="num" data-sort="' + sv_(u.costPerMsg) + '" title="' + esc(costTip_(u)) + '">' +
         (u.costPerMsg === null || u.costPerMsg === undefined ? dash() : tintVal(thb2_(u.costPerMsg), costPerChatKind(u.costPerMsg))) + '</td>' +
-      // "คนทัก/ปิดได้" = ตัวหาร/ตัวตั้งของ %ปิด ในช่องเดียว (ทีมขายขอ 29 ก.ย. 69) — เรียงตามคนทักเหมือนเดิม
+      // คนทัก | ออเดอร์ = ตัวหาร | ตัวตั้งของ %ปิด แยกคนละคอลัมน์ (ทีมขายขอ 20 ธ.ค. 69 — เดิมรวมช่องเดียว "คนทัก/ปิดได้" อ่านยาก)
       '<td class="num" data-sort="' + sv_(u.closeBase) + '" title="' + esc(baseTip_(u)) + '">' +
-        (u.closeBase === null || u.closeBase === undefined ? dash()
-          : fmtNum(u.closeBase) + '<span class="sr-closed">/' + fmtNum(u.closeOrders || 0) + '</span>') + '</td>' +
+        (u.closeBase === null || u.closeBase === undefined ? dash() : fmtNum(u.closeBase)) + '</td>' +
+      '<td class="num" data-sort="' + sv_(u.orders) + '" title="' + esc(ordersTip_(u)) + '">' + fmtNum(u.orders || 0) + '</td>' +
       '<td class="num" data-sort="' + sv_(u.closeRate) + '" title="' + esc(closeTip_(u)) + '">' +
         (u.closeRate === null || u.closeRate === undefined ? dash() : tintVal(pct2(u.closeRate), closeK)) + '</td>' +
       (pbLak !== null
@@ -964,7 +964,7 @@ function unitTableHtml_(units: any[], showAttain: boolean): string {
     '<td class="num">' + (totSpendExact ? THB(totSpendExact) : dash()) + '</td>' +
     '<td class="num" title="' + esc(roasTotTip) + '">' +
       (totRoas === null ? dash() : tintVal(roasFmt(totRoas), salesRoasKind(totRoas))) + '</td>' +
-    '<td></td><td></td><td></td><td></td>' +
+    '<td></td><td></td><td></td><td></td><td></td>' +
     '<td class="num">' + (showAttain && totTarget > 0 ? THB(totTarget) : '') + '</td>' +
     '<td class="num" title="%บรรลุรวม = ยอดขายรวม (เฉพาะวันที่มีเป้า) ÷ เป้ารวม">' +
       (totAttain === null ? '' : attainBarHtml_({ attain: totAttain })) + '</td>' +
@@ -978,7 +978,8 @@ function unitTableHtml_(units: any[], showAttain: boolean): string {
       sortTh('ค่าแอด', 'spend', { num: true }) +
       sortTh('ROAS', 'roas', { num: true }) +
       sortTh('ค่าทัก', 'cost', { num: true }) +
-      sortTh('คนทัก/ปิดได้', 'base', { num: true, tip: baseHeadTip_() }) +
+      sortTh('คนทัก', 'base', { num: true, tip: baseHeadTip_() }) +
+      sortTh('ออเดอร์', 'orders', { num: true, tip: ORDERS_HEAD_TIP }) +
       sortTh('%ปิด', 'close', { num: true, tip: closeHeadTip_() }) +
       sortTh('เปอร์บิล', 'pb', { num: true, tip: PERBILL_TIP }) +
       sortTh('เป้า', 'target', { num: true, tip: TARGET_TIP }) +
@@ -1547,8 +1548,16 @@ function closeHeadTip_(): string {
 /** หัวคอลัมน์ "คนทัก" — ตัวหารของทั้ง ค่าทัก และ %ปิด (พีสั่งให้ขึ้นตาราง 26 ก.ย. 69) */
 function baseHeadTip_(): string {
   return 'คนทัก = ' + srcParts_() + ' ' + baseScope_() + ' จาก ' + srcName_() +
-    ' — เป็นตัวหารของทั้งค่าทัก (ค่าแอด ÷ คนทัก) และ %ปิด (ออเดอร์ ÷ คนทัก)' +
-    ' • ปิดได้ (เลขหลัง /) = ออเดอร์ของยูนิต = ตัวตั้งของ %ปิด • กดหัวคอลัมน์เรียงตามคนทัก' + adsCardNote_();
+    ' — เป็นตัวหารของทั้งค่าทัก (ค่าแอด ÷ คนทัก) และ %ปิด (ออเดอร์ ÷ คนทัก)' + adsCardNote_();
+}
+
+/** หัวคอลัมน์ "ออเดอร์" — ตัวตั้งของ %ปิด (เดิมเป็นเลขหลัง / ในช่อง "คนทัก/ปิดได้") */
+const ORDERS_HEAD_TIP = 'ออเดอร์ = จำนวนออเดอร์ POS ของยูนิตในช่วงที่เลือก (นับลูกค้าเก่าด้วย) — เป็นตัวตั้งของ %ปิด (ออเดอร์ ÷ คนทัก)';
+
+function ordersTip_(u: any): string {
+  return 'ออเดอร์ ' + fmtNum(u.orders || 0) + ' ใบ ในช่วงที่เลือก' +
+    (u.lak && u.lak.orders ? ' (รวมใบร้านลาว ' + fmtNum(u.lak.orders) + ' ใบ)' : '') +
+    (u.closeBase ? ' • %ปิด = ออเดอร์ ÷ คนทัก ' + fmtNum(u.closeBase) : '');
 }
 
 /** tooltip ช่องคนทัก — แยกให้เห็นว่ามาจากทักกี่ คอมเมนต์กี่ และอีกแหล่งได้เท่าไหร่ */
@@ -1561,7 +1570,6 @@ function baseTip_(u: any): string {
     ' = ' + fmtNum(u.closeBase) + ' (' + srcName_() + ' ' + baseScope_() + ')'];
   const alt = closeSrc_ === 'meta' ? u.closePancakeBase : (u.closeMetaInq || 0) + (u.closeMetaComment || 0);
   if (alt !== null && alt !== undefined) parts.push('ฝั่ง ' + srcOtherName_() + ' ได้ ' + fmtNum(alt));
-  parts.push('ปิดได้ ' + fmtNum(u.closeOrders || 0) + ' = ออเดอร์ของยูนิตในช่วงนี้');
   return parts.join(' • ');
 }
 const TARGET_TIP = 'เป้าของช่วงวันที่ที่เลือก = เป้ารายเดือนในชีท KPI แท็บ เป้ายอดขาย ÷ จำนวนวันในเดือน × จำนวนวันที่เลือก' +
