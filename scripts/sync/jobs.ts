@@ -2,6 +2,7 @@
 import {
   requireCredentials, daysAgo, startOfDayBkk, fmtDateBkk, parsePancakeTime, num, sleep, RETENTION_DAYS,
   EXCLUDED_STATUSES, NEED_CHECK_STATUSES, isPlaceholderOrder, money_, cfg, FX_LAK_STATE_KEY,
+  EXCLUDED_AD_ACCOUNTS,
 } from '../../lib/config';
 import {
   posFetchOrders, posFetchUsers, posFetchAds, posFetchCampaigns,
@@ -1231,6 +1232,11 @@ async function storedSpendOf_(date: string): Promise<Record<string, number>> {
   return out;
 }
 
+/** บัญชีโฆษณาที่ต้องดึง = เปิดใช้งานอยู่ (status 1) และไม่ใช่บัญชีนอกฝ่ายขาย (EXCLUDED_AD_ACCOUNTS) */
+function salesAdAccounts_<T extends { account_id: string; account_status: number }>(accounts: T[]): T[] {
+  return accounts.filter((a) => a.account_status === 1 && !EXCLUDED_AD_ACCOUNTS.has(String(a.account_id)));
+}
+
 /**
  * ดึง spend/impressions/clicks/purchases/value ระดับแอด จาก Meta ของ "ทุกบัญชีที่ยิงจริง"
  * แล้วทับลง ad_daily (merge — คงค่า page_id/name ที่ Pancake ใส่) → ค่าแอดตรงจอ Meta เป๊ะ
@@ -1271,7 +1277,8 @@ export async function syncMetaAdsRange(since: string, until: string): Promise<Jo
     try { await setState(ACCOUNTS_KEY, JSON.stringify({ ts: new Date().toISOString(), accounts })); }
     catch { /* แคชเขียนไม่ได้ ไม่ควรทำให้รอบ sync ล้ม */ }
   }
-  const active = accounts.filter((a) => a.account_status === 1);
+  // ตัดที่นี่ (ไม่ใช่ใน metaListAdAccounts) เพื่อให้ครอบรายชื่อจากแคชด้วย — แคชเขียนก่อนตัดเสมอ
+  const active = salesAdAccounts_(accounts);
   const rows: any[] = [];
   const errors: string[] = [];
   let spend = 0;
@@ -1625,7 +1632,7 @@ export async function syncAdCreativesAllAccounts(): Promise<string> {
   const token = process.env.META_ACCESS_TOKEN || '';
   if (!token) return 'ข้าม: ยังไม่ได้ตั้ง META_ACCESS_TOKEN';
   const accounts = await metaListAdAccounts();
-  const active = accounts.filter((a) => a.account_status === 1);
+  const active = salesAdAccounts_(accounts);
   const now = new Date().toISOString();
   const errors: string[] = [];
   let total = 0;
