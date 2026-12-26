@@ -1965,7 +1965,7 @@ function weeklyBlock_(weekly: any[]): string {
  * 11 ค่าชุดเดียวกับการ์ด PN ROAS ที่บอทส่งในไลน์ — ระบบ pn-infinity คิดให้ (apiRoasCard → lib/pnroas.ts)
  * ฝั่งนี้ไม่คิดสูตรเอง โชว์ตามที่ได้มา: null = "—" (ไม่ใช่ 0) · ผ่านเกณฑ์ ROAS อีกฝั่งตัดสิน (≥ 2.5 ก่อนปัด)
  * กติกาต่างจากตัวเลขอื่นในหน้านี้ (ทุกช่องทาง · บิลยืนยันแล้ว) จึงบอกไว้ใต้หัวข้อ กันคนเทียบแล้วงง
- * ตาราง: แถว = 11 ค่า เรียงตามการ์ดในไลน์ · คอลัมน์ = รวมยูนิต / แอดมิน (ยอดมากก่อน) / ไม่ระบุคน
+ * ตาราง: แถว = 11 ค่า เรียงตามการ์ดในไลน์ · คอลัมน์ = รวมยูนิต / แอดมิน (ยอดมากก่อน) / บอท (เฉพาะช่วงที่มีบิลบอท) / ไม่ระบุคน
  * ถามครั้งเดียวต่อช่วงวันที่ แล้วใช้ซ้ำ 5 นาที (เปิดยูนิตอื่นในช่วงเดียวกันไม่ถามใหม่) */
 const RC_TTL_MS = 5 * 60 * 1000;
 const rcCache_: Record<string, { at: number; p: Promise<any> }> = {};
@@ -1984,9 +1984,9 @@ const RC_ROWS: Array<{ key: string; label: string; fmt: (v: number) => string }>
   { key: 'closePct', label: '%ปิด', fmt: function (v) { return fmtNum(v) + '%'; } },
 ];
 
-function rcCell_(key: string, fmt: (v: number) => string, f: any): string {
+function rcCell_(key: string, fmt: (v: number) => string, f: any, none: string): string {
   const v = f ? f[key] : null;
-  if (v === null || v === undefined || !isFinite(Number(v))) return '<span class="tx-muted" title="ไม่ทราบค่า">—</span>';
+  if (v === null || v === undefined || !isFinite(Number(v))) return '<span class="tx-muted" title="' + none + '">—</span>';
   const txt = fmt(Number(v));
   // ผ่าน/ไม่ผ่าน เขียนเป็นคำใต้ตัวเลขด้วย ไม่พึ่งสีอย่างเดียว (เหมือนหน้าเว็บของการ์ด)
   if (key !== 'roas' || f.roasPass === null || f.roasPass === undefined) return txt;
@@ -1994,15 +1994,17 @@ function rcCell_(key: string, fmt: (v: number) => string, f: any): string {
 }
 
 function rcTableHtml_(u: any, code: string): string {
-  const cols = [{ name: 'รวม ' + code, f: u.total, cls: 'rc-total' }]
-    .concat((u.admins || []).map(function (a: any) { return { name: a.name || 'ไม่ทราบชื่อ', f: a, cls: '' }; }))
-    .concat([{ name: 'ไม่ระบุคน', f: u.others, cls: 'rc-others' }]);
+  const unknown = 'ไม่ทราบค่า';
+  const cols = [{ name: 'รวม ' + code, f: u.total, cls: 'rc-total', none: unknown }]
+    .concat((u.admins || []).map(function (a: any) { return { name: a.name || 'ไม่ทราบชื่อ', f: a, cls: '', none: unknown }; }))
+    .concat(u.bot ? [{ name: 'บอท', f: u.bot, cls: 'rc-bot', none: 'บอทมีแค่ยอดขายกับออเดอร์' }] : [])
+    .concat([{ name: 'ไม่ระบุคน', f: u.others, cls: 'rc-others', none: unknown }]);
   const head = '<tr><th>ตัวเลข</th>' + cols.map(function (c) {
     return '<th class="num ' + c.cls + '">' + esc(c.name) + '</th>';
   }).join('') + '</tr>';
   const body = RC_ROWS.map(function (r) {
     return '<tr><td>' + r.label + '</td>' + cols.map(function (c) {
-      return '<td class="num ' + c.cls + '">' + rcCell_(r.key, r.fmt, c.f) + '</td>';
+      return '<td class="num ' + c.cls + '">' + rcCell_(r.key, r.fmt, c.f, c.none) + '</td>';
     }).join('') + '</tr>';
   }).join('');
   return '<div class="table-scroll"><table class="tbl rc-tbl" data-cards="off"><thead>' + head +
@@ -2037,7 +2039,9 @@ function rcBodyHtml_(d: any, code: string): string {
     rcAsOf_(d.chatsAsOf) ? 'คนทัก ณ ' + rcAsOf_(d.chatsAsOf) : '',
   ].filter(Boolean).map(function (s) { return '<span class="sr-nowrap">' + esc(s) + '</span>'; }).join(' • ');
   return '<div class="sr-note rc-note">ตัวเลขชุดเดียวกับการ์ดในไลน์ — นับทุกช่องทาง เฉพาะบิลยืนยันแล้ว ' +
-      'จึงอาจไม่เท่ากับตัวเลขด้านบน' + (meta ? '<br>' + meta : '') + '</div>' +
+      'จึงอาจไม่เท่ากับตัวเลขด้านบน' +
+      (u.bot ? '<br>บอท = บิลที่บอทเปิด รวมใบที่แอดมินรับต่อ • คนทักกับงบของบิลบอทยังนับที่แอดมินและไม่ระบุคน ROAS กับ %ปิดของแอดมินจึงดูต่ำได้' : '') +
+      (meta ? '<br>' + meta : '') + '</div>' +
     rcTableHtml_(u, code);
 }
 

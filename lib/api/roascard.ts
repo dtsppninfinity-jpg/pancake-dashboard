@@ -60,7 +60,7 @@ export async function apiRoasCard(params: any) {
         return Object.assign({ name: nicks[a.sub] || a.employeeCode || '' }, figs_(a));
       });
       admins.sort(function (a, b) { return (Number(b.sales) || 0) - (Number(a.sales) || 0); });
-      units[unitKey(u.unit)] = { total: figs_(u), admins: admins, others: figs_(u.others) };
+      units[unitKey(u.unit)] = { total: figs_(u), admins: admins, bot: u.bot ? figs_(u.bot) : null, others: figs_(u.others) };
     }
     return {
       configured: true, from, to,

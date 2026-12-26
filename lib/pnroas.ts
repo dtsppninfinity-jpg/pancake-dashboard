@@ -30,7 +30,8 @@ export interface RoasFigures {
   costPerChat: number | null; closePct: number | null;
 }
 export interface RoasAdminRow extends RoasFigures { sub: string; employeeCode: string; }
-export interface RoasUnitRow extends RoasFigures { unit: string; admins: RoasAdminRow[]; others: RoasFigures; }
+/** bot = บิลที่บอทเปิดหรืออยู่ในบัญชีบอท (มีแค่ยอดขาย ออเดอร์ เปอร์บิล) · ช่วงที่ไม่มีบิลบอท อีกฝั่งไม่ส่งช่องนี้มาเลย */
+export interface RoasUnitRow extends RoasFigures { unit: string; admins: RoasAdminRow[]; others: RoasFigures; bot?: RoasFigures; }
 export interface RoasExport {
   from: string; to: string;
   spendAsOf: string | null; chatsAsOf: string | null;
@@ -105,12 +106,13 @@ function httpMessage_(status: number): string {
 /* ---- ผลต่อช่วงวันที่ ---- */
 const exportCache_ = new Map<string, { at: number; p: Promise<RoasExport> }>();
 
-/** from/to = 'YYYY-MM-DD' เวลาไทย · อีกฝั่งรับช่วงยาวสุด 31 วัน (คนเรียกต้องเช็คก่อน) */
+/** from/to = 'YYYY-MM-DD' เวลาไทย · อีกฝั่งรับช่วงยาวสุด 31 วัน (คนเรียกต้องเช็คก่อน)
+ * bots=1 = อ่านแบบเดียวกับการ์ดในไลน์ (แยกแถวบอท) — ไม่ใส่ = บิลบอทปนอยู่กับแอดมิน/ไม่ระบุคน ห้ามเอาสองแบบมาปนกัน (PE-321) */
 export function fetchRoasExport(from: string, to: string): Promise<RoasExport> {
   const key = from + '|' + to;
   const hit = exportCache_.get(key);
   if (hit && Date.now() - hit.at < EXPORT_TTL_MS) return hit.p;
-  const p = getJson_('/orders-api/roas-export?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to))
+  const p = getJson_('/orders-api/roas-export?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to) + '&bots=1')
     .then(function (j: any): RoasExport {
       // รูปร่างผิด = ถือว่าพลาด (ไม่จำ 5 นาที) · แถวว่างในรายการตัดทิ้ง
       if (!j || !Array.isArray(j.units)) throw new PnRoasError('ระบบการ์ด ROAS ตอบข้อมูลมาไม่ครบ', 502);

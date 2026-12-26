@@ -3460,7 +3460,7 @@ table.tbl td, .t-num, .stat-value, .sr-card .big, .sr-chbox .v, .tile b, .pgs-it
 .sr-be-inp { width: 90px; }
 .sr-note-inp { width: 160px; }
 
-/* ---- การ์ด PN ROAS ในหน้าต่างยูนิต (rc-*, lib/views/sales.ts) — แถว = 11 ค่า · คอลัมน์ = รวมยูนิต/แอดมิน/ไม่ระบุคน
+/* ---- การ์ด PN ROAS ในหน้าต่างยูนิต (rc-*, lib/views/sales.ts) — แถว = 11 ค่า · คอลัมน์ = รวมยูนิต/แอดมิน/บอท/ไม่ระบุคน
    แอดมินเยอะ = ตารางกว้างกว่าหน้าต่าง → คอลัมน์ชื่อค่าตรึงซ้ายทุกขนาดจอ (ต้องมีพื้นทึบ ไม่งั้นตัวเลขที่เลื่อนผ่านซ้อนกัน)
    ไม่ใช้ .tbl-scroll-x เพราะกฎ ≥900px ของมันปลดคอลัมน์แรกออกจาก sticky */
 table.tbl.rc-tbl { min-width: max-content; }
@@ -3476,6 +3476,7 @@ table.tbl.rc-tbl tr:hover td:first-child {
   background-image: linear-gradient(var(--row-hover), var(--row-hover));
 }
 table.tbl.rc-tbl .rc-total { font-weight: 700; }
+table.tbl.rc-tbl th.rc-bot,
 table.tbl.rc-tbl th.rc-others { color: var(--text-2); font-weight: 500; }
 .rc-pass { display: block; font-size: var(--fs-1); font-weight: 500; color: var(--text-3); }
 .rc-note { margin: 0 0 var(--sp-2); }
