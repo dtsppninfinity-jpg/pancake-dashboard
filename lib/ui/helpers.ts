@@ -63,6 +63,8 @@ function isReadOnlyCall_(fn: string, params: any, body: string): boolean {
   // บันทึกแก้ปัญหา: การเพิ่ม/แก้/ลบกระทบแค่หน้าของมันเอง (ซึ่งดึงใหม่เองหลังบันทึก) — ไม่นับเป็น "ข้อมูลเปลี่ยน"
   // ไม่งั้นบันทึกเรื่องเดียวแล้วกลับไปหน้ายอดขาย/โฆษณา = ดึงหน้าหนักๆ นั้นใหม่ทั้งหน้าโดยไม่จำเป็น (เปลืองโควตา)
   if (fn === 'apiIssueLog') return true;
+  // ข้อความตอบลูกค้า: เหตุผลเดียวกัน — ไม่มีหน้าอื่นใช้ข้อมูลชุดนี้
+  if (fn === 'apiReplyScripts') return true;
   return false;
 }
 
@@ -1130,13 +1132,15 @@ export function confirmDialog(opts: {
 /** คัดลอกข้อความ — คัดลอกไม่ได้ (เบราว์เซอร์ไม่ให้สิทธิ์) เปิดแผ่นที่มีช่องข้อความเลือกไว้ให้ + ปุ่มคัดลอก
  *  แทน window.prompt() ซึ่งบนมือถือหน้าตาเหมือนระบบถามรหัส (F4) */
 export function copyText(text: string, okMsg = 'คัดลอกแล้ว', title = 'คัดลอกลิงก์'): void {
+  const multi = text.indexOf('\n') >= 0;   // ช่องบรรทัดเดียวทำให้การขึ้นบรรทัดหาย
   const fallback = () => {
     openModal('<div class="modal-head"><h3>' + esc(title) + '</h3>' + modalCloseBtn() + '</div>' +
       '<div class="card-sub">กดค้างที่ช่องด้านล่างเพื่อคัดลอก หรือกดปุ่มคัดลอก</div>' +
-      '<input class="input" id="copy-fallback" readonly value="' + esc(text) + '" aria-label="' + esc(title) + '" style="width:100%">' +
+      (multi ? '<textarea class="input" id="copy-fallback" readonly rows="8" aria-label="' + esc(title) + '" style="width:100%">' + esc(text) + '</textarea>'
+        : '<input class="input" id="copy-fallback" readonly value="' + esc(text) + '" aria-label="' + esc(title) + '" style="width:100%">') +
       '<div class="modal-actions"><button type="button" class="btn modal-close">ปิด</button>' +
       '<button type="button" class="btn primary" id="copy-fallback-btn" data-autofocus>' + icon('copy', { size: 16 }) + 'คัดลอก</button></div>');
-    const inp = document.getElementById('copy-fallback') as HTMLInputElement | null;
+    const inp = document.getElementById('copy-fallback') as HTMLInputElement | HTMLTextAreaElement | null;
     if (inp) { inp.focus({ preventScroll: true }); inp.select(); }
     const b = document.getElementById('copy-fallback-btn');
     if (b) b.addEventListener('click', () => {

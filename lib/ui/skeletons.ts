@@ -428,3 +428,19 @@ export function issuelogSkel(): string {
     '</div>' +
     '<div class="il-list">' + ilCardSkel() + ilCardSkel() + '</div>';
 }
+
+/* ---------- ข้อความตอบลูกค้า (scripts) — คลาส sc-* ชุดเดียวกับหน้าจริง ---------- */
+/** 3 ช่องของหน้า (ใช้ตอนเปลี่ยนยูนิตด้วย — แถบเครื่องมือด้านบนไม่ต้องกะพริบ) */
+export function scGridSkel(): string {
+  const row = '<div class="sc-row">' + circle('30px') + '<div class="sc-row-m">' + line('70%', '13px') + line('90%', '11px', '7px') + '</div></div>';
+  const msg = (w: string, h: string): string => '<div class="sc-msg">' + line('64px', '11px') + b('width:' + w + ';height:' + h + ';border-radius:4px 16px 16px 16px;margin-top:10px') + '</div>';
+  return '<div class="sc-grid" id="sc-grid" aria-hidden="true">' +
+    '<div class="card sc-list"><div class="sc-find">' + b('height:40px;border-radius:10px') + '</div><div class="sc-rows">' + row.repeat(8) + '</div></div>' +
+    '<div class="card sc-thread"><div class="sc-th"><div class="sc-th-m">' + line('38%', '17px') + line('54%', '11px', '9px') + '</div></div>' +
+      '<div class="sc-chat">' + msg('86%', '72px') + msg('62%', '180px') + msg('78%', '96px') + '</div></div>' +
+    '<div class="card sc-side">' + line('52%', '15px') + line('90%', '11px', '18px') + line('76%', '11px', '9px') + '</div></div>';
+}
+export function replyscriptsSkel(): string {
+  return '<div class="tabs sc-tabs">' + pill('112px', '20px') + pill('84px', '20px') + pill('104px', '20px') + '</div>' +
+    '<div class="sc-tb">' + b('width:240px;max-width:100%;height:44px;border-radius:10px') + '</div>' + scGridSkel();
+}

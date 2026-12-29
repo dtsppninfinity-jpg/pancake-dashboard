@@ -54,6 +54,7 @@
   --ni-unitperf: #f472b6; --ni-report: #22d3ee; --ni-admins: #818cf8; --ni-adminperf: #facc15;
   --ni-kpi: #c084fc; --ni-umap: #a3e635; --ni-me: #7dd3fc; --ni-users: #94a3b8;
   --ni-issuelog: #2dd4bf;   /* บันทึกแก้ปัญหา — เขียวอมฟ้า ไม่ซ้ำเมนูอื่น */
+  --ni-scripts: #e879f9;    /* ข้อความตอบลูกค้า — ชมพูม่วงสด */
   /* ป้ายอันดับ 1-2-3 (lib/ui/icons.ts rankBadge) — พื้นสีเหรียญ + เลขสีเข้ม */
   --rank1-bg: #f5b301; --rank1-fg: #1f1600;
   --rank2-bg: #c3ccd6; --rank2-fg: #1b2233;
@@ -488,6 +489,7 @@ table.tbl .kpi-subnum { white-space: normal; } /* ในตารางให้
 .nav-item[data-view="me"]         { --ni: var(--ni-me); }
 .nav-item[data-view="users"]      { --ni: var(--ni-users); }
 .nav-item[data-view="issuelog"]   { --ni: var(--ni-issuelog); }
+.nav-item[data-view="scripts"]    { --ni: var(--ni-scripts); }
 .nav-texts { display: flex; flex-direction: column; line-height: 1.25; }
 .nav-label-sub { font-size: var(--fs-1); color: var(--sb-sub); }
 .sidebar-footer { padding: var(--sp-3) var(--sp-4); font-size: var(--fs-1); opacity: .8; }
@@ -5016,3 +5018,206 @@ input::-ms-clear { display: none; }
   :where(input[type="search"])::-webkit-search-cancel-button { forced-color-adjust: none; background-color: CanvasText; }
   select.input::picker-icon { forced-color-adjust: none; background-color: CanvasText; }
 }
+
+/* ============================================================
+   ข้อความตอบลูกค้า (lib/views/replyscripts.ts) — คลาส sc-* · แบบที่พีอนุมัติ 29 ธ.ค. 69
+   MOBILE FIRST: มือถือทีละช่อง (รายการ → ข้อความ) · 900px ขึ้นไป 2 ช่อง · 1200px ขึ้นไป 3 ช่อง
+   ============================================================ */
+#view-scripts .tabs { margin-bottom: var(--sp-3); }
+.sc-tabn { min-width: 20px; padding: 0 6px; border-radius: 99px; background: var(--track); color: var(--text-2);
+  font-size: var(--fs-1); font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.sc-tabn.is-new { background: var(--amber-soft); color: var(--amber-ink); }
+
+/* แถบเครื่องมือ */
+.sc-tb { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.sc-tb .sc-unit { flex: 1 1 100%; font-weight: 600; }
+.sc-sets { display: flex; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.sc-sets::-webkit-scrollbar { display: none; }
+.sc-sets .filter-btn { flex: none; white-space: nowrap; }
+.sc-tb .sc-who { flex: 1 1 100%; }
+.sc-kinds { display: flex; gap: var(--sp-2); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.sc-kinds::-webkit-scrollbar { display: none; }
+.sc-kinds .filter-btn { flex: none; white-space: nowrap; }
+
+/* แถบบอกว่ามีจุดที่แก้แล้วยังไม่ได้ดู */
+.sc-new { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-bottom: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3); border-radius: 12px; background: var(--amber-soft); color: var(--amber-ink); }
+.sc-new > .ic { flex: none; }
+.sc-new-t { flex: 1 1 200px; min-width: 0; font-size: var(--fs-3); font-weight: 600; line-height: 1.5; }
+.sc-new .btn-mini { background: var(--surface); color: var(--amber-ink); border-color: color-mix(in srgb, var(--amber-ink) 40%, transparent); font-weight: 600; }
+.sc-new .btn-mini:hover { border-color: var(--amber-ink); }
+
+/* 3 ช่อง: รายการขั้น / ข้อความแบบแชท / ประวัติของขั้นนี้ */
+.sc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-section); align-items: start; }
+.sc-grid .sc-thread, .sc-grid .sc-side { display: none; }
+.sc-in-detail .sc-grid .sc-list { display: none; }
+.sc-in-detail .sc-grid .sc-thread, .sc-in-detail .sc-grid .sc-side { display: block; }
+
+.card.sc-list { padding: var(--sp-2); }
+.sc-find { padding: var(--sp-1) var(--sp-1) var(--sp-2); }
+.sc-rows { display: flex; flex-direction: column; gap: 2px; }
+.sc-row { flex: none; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: var(--sp-1) var(--sp-3); width: 100%; min-height: 56px;
+  padding: var(--sp-2); border: 0; border-radius: 10px; background: none; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.sc-row:hover { background: var(--row-hover); }
+.sc-row[aria-current="true"] { background: var(--primary-soft); }
+.sc-no { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--track);
+  color: var(--text-2); font-size: var(--fs-2); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sc-row[aria-current="true"] .sc-no { background: var(--primary); color: var(--on-primary); }
+.sc-row-m { min-width: 0; }
+.sc-row-t { display: block; font-size: var(--fs-3); font-weight: 600; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-row-p { display: block; font-size: var(--fs-2); line-height: 1.5; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-row-p.sc-two, .sc-row-t.sc-two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-height: calc(3em - 2px); white-space: normal; overflow-wrap: anywhere; }
+.sc-row-p.sc-two { color: var(--text-2); }
+.sc-row[aria-current="true"] .sc-row-p { color: var(--text); }
+.sc-row-r { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.sc-cnt { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-1); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.sc-tag { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; border-radius: 99px; font-size: var(--fs-1); font-weight: 700; line-height: 18px; white-space: nowrap;
+  background: var(--amber-soft); color: var(--amber-ink); }
+.sc-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.sc-none { padding: var(--sp-4) var(--sp-3); font-size: var(--fs-3); color: var(--text-3); text-align: center; }
+.sc-addrow { width: 100%; margin-top: var(--sp-2); }
+.btn.sc-dash { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: none; border-style: dashed; color: var(--text-2); }
+.btn.sc-dash:hover { color: var(--primary-ink); }
+
+/* หัวของขั้นที่เลือก */
+.card.sc-thread { padding: 0; overflow: clip; }
+.sc-th { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3); border-bottom: 1px solid var(--border); }
+.sc-th-m { flex: 1 1 auto; min-width: 0; }
+.sc-th h3 { display: flex; align-items: center; gap: var(--sp-1); margin: 0; overflow-wrap: anywhere; }
+.sc-th-s { font-size: var(--fs-2); color: var(--text-3); line-height: 1.5; }
+.sc-nav { display: flex; gap: var(--sp-2); }
+.sc-nav .btn { min-width: 44px; padding-inline: var(--sp-2); display: inline-flex; align-items: center; justify-content: center; }
+.btn.sc-back { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding-inline: var(--sp-2); }
+/* มือถือตอนเปิดขั้น: เหลือแค่แท็บกับตัวขั้น ไม่ต้องเลื่อนผ่านตัวเลือกยูนิตซ้ำทุกครั้ง */
+.sc-in-detail .sc-new, .sc-in-detail .sc-tb { display: none; }
+.sc-ib { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; height: 44px; padding: 0 var(--sp-2); border: 0; border-radius: 8px;
+  background: none; color: var(--text-3); font: inherit; font-size: var(--fs-2); font-weight: 600; cursor: pointer; }
+.sc-ib:hover { background: var(--hover-tint); color: var(--primary-ink); }
+
+/* คีย์เวิร์ดของ Bot บิ้ว */
+.sc-kw { display: grid; gap: var(--sp-3); padding: var(--sp-3); border-bottom: 1px solid var(--border); }
+.sc-kw-k { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); min-height: 32px; font-size: var(--fs-2); font-weight: 600; color: var(--text-3); }
+.sc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sc-chips .chip { color: var(--text); font-size: var(--fs-3); }
+.sc-chips .chip.sc-ban { color: var(--red-ink); background: var(--red-soft); border-color: transparent; }
+.sc-note { font-size: var(--fs-3); line-height: 1.6; color: var(--text-2); }
+
+/* ข้อความแบบแชท */
+.sc-chat { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-4) var(--sp-3); background: var(--bg); }
+.sc-msg { width: 100%; max-width: 500px; scroll-margin-top: calc(var(--topbar-h) + var(--sp-4)); }
+.sc-msg-h { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; margin-bottom: 2px; }
+.sc-msg-k { font-size: var(--fs-2); font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.sc-msg-a { display: flex; margin-left: auto; }
+.sc-bub { display: block; width: fit-content; max-width: 100%; min-width: 80px; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--border); border-radius: 4px 16px 16px 16px;
+  background: var(--surface); color: var(--text); font-size: var(--fs-4); line-height: 1.65; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.sc-bub:hover { border-color: var(--primary); }
+.sc-msg.is-new .sc-bub, .sc-msg.is-new .sc-pic { border-color: var(--amber-bar); }
+.sc-pic { display: block; width: fit-content; max-width: 100%; padding: 0; border: 1px solid var(--border); border-radius: 4px 16px 16px 16px; overflow: hidden; background: var(--surface-2); cursor: zoom-in; }
+.sc-pic img { display: block; height: auto; max-width: 100%; background: var(--surface-2); }
+.sc-bad { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-5) var(--sp-4); font-size: var(--fs-3); color: var(--text-3); }
+.sc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); margin-top: var(--sp-1); font-size: var(--fs-2); color: var(--text-3); }
+.sc-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 var(--sp-1); border: 0; background: none; color: var(--primary-ink); font: inherit; font-size: var(--fs-2); font-weight: 600; cursor: pointer; }
+.sc-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sc-cust { align-self: flex-end; width: fit-content; max-width: 85%; }
+.sc-cust .sc-msg-k { display: block; margin-bottom: 4px; text-align: right; }
+.sc-cust-b { padding: var(--sp-2) var(--sp-4); border-radius: 16px 4px 16px 16px; background: var(--primary); color: var(--on-primary); font-size: var(--fs-4); line-height: 1.6; }
+.sc-adds { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.sc-msg.is-flash .sc-bub, .sc-msg.is-flash .sc-pic { animation: sc-flash 1.8s ease-out; }
+@keyframes sc-flash { 0%, 40% { box-shadow: 0 0 0 4px var(--primary-soft); border-color: var(--primary); } }
+
+/* แก้ตรงนั้นเลย */
+.sc-ed { padding: var(--sp-3); border: 1px solid var(--primary); border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 3px var(--primary-soft); }
+.sc-ed .sc-lb { display: block; margin-bottom: var(--sp-1); font-size: var(--fs-2); font-weight: 600; color: var(--text-2); }
+.sc-ed textarea.input { width: 100%; min-height: 96px; resize: vertical; font-family: inherit; line-height: 1.65; }
+.sc-ed .sc-hint { margin-top: var(--sp-1); font-size: var(--fs-2); line-height: 1.5; color: var(--text-3); }
+.sc-err { display: flex; gap: 6px; margin-top: var(--sp-1); font-size: var(--fs-2); line-height: 1.5; color: var(--red-ink); }
+.sc-pv { margin-bottom: var(--sp-3); }
+/* จองความสูงคงที่ — วางลิงก์แล้วรูปโหลดเสร็จ ปุ่มบันทึกต้องไม่เลื่อนหนีนิ้ว */
+.sc-pv { display: flex; align-items: center; justify-content: center; min-height: 224px; border-radius: 10px; background: var(--surface-2); }
+.sc-ed .input { width: 100%; }
+.sc-pv .sc-pic img { width: auto; height: 220px; max-width: 100%; object-fit: contain; }
+.sc-ed-f { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
+.sc-ed-f .sc-sp { flex: 1 1 100%; }   /* มือถือ: เลื่อน/ลบ ลงบรรทัดของตัวเอง */
+.sc-ed-f .btn.danger { margin-inline-start: auto; }
+
+/* เดิม / ใหม่ */
+.sc-cmp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+.sc-ver { min-width: 0; padding: var(--sp-2) var(--sp-3); border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); }
+.sc-ver-k { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; font-size: var(--fs-1); font-weight: 700; color: var(--text-3); }
+.sc-ver-t { font-size: var(--fs-3); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
+.sc-ver-t del, .sc-ver-t ins { padding: 1px 2px; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.sc-ver-t del { background: var(--red-soft); color: var(--red-ink); text-decoration: line-through; }
+.sc-ver-t ins { background: var(--green-soft); color: var(--green-ink); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.sc-ver-t .sc-gap { color: var(--text-3); }
+.sc-ver .sc-pic { border-radius: 8px; }
+.sc-cmp.sc-pics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sc-inl { margin-top: var(--sp-2); }
+.sc-warn { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: 10px; background: var(--amber-soft); color: var(--amber-ink); font-size: var(--fs-3); line-height: 1.6; }
+.sc-warn > .ic { flex: none; margin-top: 4px; }
+.sc-latest { margin-top: var(--sp-1); max-height: 180px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.sc-extra { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); }
+.sc-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sc-note.is-empty { color: var(--text-3); }
+.sc-more { display: flex; justify-content: center; margin-top: var(--sp-4); }
+
+/* ประวัติของขั้นนี้ (ช่องขวา) */
+.sc-side-h { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.sc-side-h h3 { margin: 0; font-size: var(--fs-4); }
+.sc-side-h > .ic { color: var(--text-3); }
+.sc-ev { padding: var(--sp-3) 0; border-top: 1px solid var(--row-line); }
+.sc-ev:first-child { border-top: 0; padding-top: var(--sp-1); }
+.sc-ev-h { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); margin-bottom: var(--sp-2); font-size: var(--fs-2); color: var(--text-3); line-height: 1.5; }
+.sc-ev-h b { color: var(--text); font-weight: 600; font-size: var(--fs-3); }
+.sc-ev-w { flex: 1 1 100%; }
+.sc-ev-f { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); margin-top: var(--sp-1); }
+
+/* หน้าประวัติรวม */
+.sc-day { margin: var(--sp-4) 0 var(--sp-3); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--border); color: var(--text-2); }
+.sc-feed { display: flex; flex-direction: column; gap: var(--sp-3); }
+.card.sc-hc { padding: var(--sp-3) var(--sp-4); }
+.card.sc-hc.is-new { border-color: color-mix(in srgb, var(--amber-bar) 55%, var(--border)); }
+.sc-hc-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin-bottom: var(--sp-3); }
+.sc-hc-u { font-size: var(--fs-5); font-weight: 700; }
+.sc-hc-p { flex: 1 1 200px; min-width: 0; font-size: var(--fs-3); color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.sc-hc-p b { color: var(--text); font-weight: 600; }
+.sc-hc-w { font-size: var(--fs-2); color: var(--text-3); }
+.sc-hc-w b { color: var(--text-2); font-weight: 600; }
+.sc-hc-f { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+.sc-hc-f .btn-mini, .sc-new .btn-mini, .sc-ed-f .btn, .sc-adds .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ดูรูปใหญ่ */
+.sc-zoom { text-align: center; }
+.sc-zoom img { max-width: 100%; max-height: 74dvh; border-radius: 10px; }
+.modal-actions .sc-set-del { margin-inline-end: auto; }
+.modal .adm-field + .sc-err-slot, .modal .sc-set-from { margin-top: var(--sp-3); }
+
+@media (min-width: 600px) {
+  .sc-tb .sc-unit { flex: 0 1 auto; min-width: 240px; }
+  .sc-tb .sc-who { flex: 0 1 auto; }
+  .sc-ed-f .sc-sp { flex: 1 1 auto; }
+  .sc-ed-f .btn.danger { margin-inline-start: 0; }
+  .sc-cmp { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+  .sc-side .sc-cmp:not(.sc-pics), .sc-inl .sc-cmp:not(.sc-pics) { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+  .sc-chat { padding: var(--sp-4) var(--sp-5); }
+  .sc-th, .sc-kw { padding: var(--sp-3) var(--sp-5); }
+  .sc-cmp.sc-pics { grid-template-columns: repeat(2, minmax(0, 236px)); }
+}
+@media (min-width: 900px) {
+  .sc-grid { grid-template-columns: 280px minmax(0, 1fr); }
+  .sc-grid .sc-thread, .sc-grid .sc-side, .sc-in-detail .sc-grid .sc-list { display: block; }
+  .sc-grid .sc-side { grid-column: 2; }
+  .btn.sc-back { display: none; }
+  .sc-in-detail .sc-new, .sc-in-detail .sc-tb { display: flex; }
+  .card.sc-list { position: sticky; top: calc(var(--topbar-h) + var(--sp-3)); max-height: calc(100dvh - var(--topbar-h) - var(--sp-5)); display: flex; flex-direction: column; }
+  .sc-in-detail .sc-grid .card.sc-list, .sc-grid .card.sc-list { display: flex; }
+  .sc-rows { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  .sc-row { min-height: 52px; }
+  .sc-ib { min-width: 32px; height: 32px; }
+  .sc-link { min-height: 28px; }
+  .sc-nav .btn { min-width: 36px; }
+}
+@media (min-width: 1200px) {
+  .sc-grid { grid-template-columns: 280px minmax(0, 1fr) 312px; }
+  .sc-grid .sc-side { grid-column: 3; position: sticky; top: calc(var(--topbar-h) + var(--sp-3)); max-height: calc(100dvh - var(--topbar-h) - var(--sp-5)); overflow-y: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .sc-msg.is-flash .sc-bub, .sc-msg.is-flash .sc-pic { animation: none; } }

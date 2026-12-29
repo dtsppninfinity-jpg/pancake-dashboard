@@ -179,6 +179,18 @@ function defaultUnitOf_(u: UnitInfo, me: { adminUserId?: string | null }): strin
   return ((me.adminUserId && u.unitsOfAdmin[me.adminUserId]) || []).slice().sort(unitSort_)[0] || '';
 }
 
+/* ---- ใช้ร่วมกับหน้า "ข้อความตอบลูกค้า" (lib/api/replyscripts.ts) — ตัวตนจาก DB และยูนิตจาก U Map ชุดเดียวกัน ---- */
+
+/** คนที่เรียกอยู่ (อ่านสิทธิ์จาก DB) — canAdd = ฝ่ายขาย (ผู้ดูแลระบบ / CEO / Head / Deputy / ระดับแอดมิน) */
+export const currentUser = me_;
+export { unitSort_ as unitSort };
+
+/** รายชื่อยูนิตทั้งหมด + ยูนิตที่บัญชีนี้ถูกจับคู่ไว้ ('' = ไม่มี) */
+export async function unitsFor(me: { adminUserId: string }): Promise<{ units: string[]; own: string }> {
+  const u = await units_();
+  return { units: u.units, own: defaultUnitOf_(u, me) };
+}
+
 /* ---------------- แถว DB → ของที่ส่งให้หน้าเว็บ ---------------- */
 
 export interface IssueEntry {

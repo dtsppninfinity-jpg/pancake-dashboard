@@ -27,6 +27,7 @@ const LOADERS: Record<string, () => Promise<ViewModule>> = {
   me: () => import('@/lib/views/me').then((m) => m.me),
   users: () => import('@/lib/views/users').then((m) => m.users),
   issuelog: () => import('@/lib/views/issuelog').then((m) => m.issuelog),
+  scripts: () => import('@/lib/views/replyscripts').then((m) => m.replyscripts),
 };
 
 const pending_: Record<string, Promise<ViewModule>> = {};

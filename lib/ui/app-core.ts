@@ -17,7 +17,7 @@ import { bindInfoTips, hideInfoTip, infoTipOpen } from '@/lib/ui/infotip';
 import { preloadView, type ViewModule } from '@/lib/ui/view-loaders';
 import {
   dashboardSkel, salesSkel, adminsSkel, adminperfSkel, umapSkel, contentadsSkel, unitperfSkel,
-  kpiSkel, profitSkel, reportSkel, meSkel, usersSkel, issuelogSkel,
+  kpiSkel, profitSkel, reportSkel, meSkel, usersSkel, issuelogSkel, replyscriptsSkel,
 } from '@/lib/ui/skeletons';
 
 /* ---------------- types ---------------- */
@@ -170,7 +170,7 @@ const Views: Record<string, ViewModule> = {};
 const VIEW_SKEL: Record<string, () => string> = {
   dashboard: dashboardSkel, sales: salesSkel, admins: adminsSkel, adminperf: adminperfSkel, umap: umapSkel,
   contentads: contentadsSkel, unitperf: unitperfSkel, kpi: kpiSkel, profit: profitSkel, report: reportSkel,
-  me: meSkel, users: usersSkel, issuelog: issuelogSkel,
+  me: meSkel, users: usersSkel, issuelog: issuelogSkel, scripts: replyscriptsSkel,
 };
 
 /** โหลดก้อนโค้ดของหน้า (ครั้งเดียวต่อหน้า) แล้วผูกเข้า Views */
@@ -212,6 +212,7 @@ const VIEW_META: Record<string, { title: string; sub: string }> = {
   me:         { title: 'ผลงานของฉัน', sub: 'ยอดขาย KPI และอันดับของคุณ' },
   users:      { title: 'บัญชีผู้ใช้', sub: 'บัญชีเข้าใช้งานเว็บ และระดับสิทธิ์ของแต่ละคน' },
   issuelog:   { title: 'บันทึกแก้ปัญหา', sub: 'ฝ่ายขายจดว่าแต่ละวันเจอปัญหาอะไร แก้ยังไง และประสานงานกับฝ่ายไหน' },
+  scripts:    { title: 'ข้อความตอบลูกค้า', sub: 'ข้อความและรูปที่ใช้ตอบลูกค้าของแต่ละยูนิต แก้ที่นี่ และดูได้ว่าใครแก้อะไรไป' },
 };
 
 /** ชื่อเว็บต่อท้ายชื่อแท็บเบราว์เซอร์ — ประวัติย้อนกลับ (กดค้างปุ่ม back) จะได้เห็นชื่อหน้าแทนชื่อเว็บซ้ำๆ */
@@ -377,8 +378,22 @@ function syncAllowed_(): boolean {
   return document.getElementById('app')?.getAttribute('data-sync') !== '0';
 }
 
+/** ป้ายของหน้า "ข้อความตอบลูกค้า" = จุดที่คนอื่นแก้หลังจากที่คนนี้ดูครั้งล่าสุด (กด "ดูครบแล้ว" ในหน้านั้น = หาย)
+ *  คำขอเล็กแยกจาก apiNavBadges เพราะระดับแอดมินไม่มีสิทธิ์ตัวนั้น แต่เห็นหน้านี้ */
+function setScriptsBadge_(count: number): void {
+  const n = Math.max(0, Number(count) || 0);
+  lastBadges.scripts = { urgent: 0, soft: n, urgentTip: '', softTip: 'มีจุดที่ถูกแก้และยังไม่ได้ดู ' + n + ' จุด' };
+  applyNavBadges();
+}
+function refreshScriptsBadge_(): void {
+  // เปิดหน้านั้นอยู่ = หน้าส่งตัวเลขล่าสุดมาเอง (pn:nav-badge) ไม่ต้องถามซ้ำ
+  if (!document.querySelector('.nav-item[data-view="scripts"]:not(.active)')) return;
+  serverCall<{ count: number }>('apiReplyScripts', { action: 'badge' }).then(function (r) { setScriptsBadge_(r && r.count); }).catch(function () {});
+}
+
 /** ดึงจำนวนเรื่องมาแปะแท็บ ยอดขาย / โฆษณา — เงียบเมื่อพลาด (badge ไม่ใช่ของสำคัญพอให้เด้ง error) */
 function refreshNavBadges(): void {
+  refreshScriptsBadge_();
   // role ที่ไม่มีสองแท็บนี้ (ระดับแอดมิน) ไม่ต้องยิง API เลย
   if (!document.querySelector('.nav-item[data-view="sales"], .nav-item[data-view="contentads"]')) return;
   serverCall<any>('apiNavBadges').then(function (b) {
@@ -386,6 +401,7 @@ function refreshNavBadges(): void {
     const c = (b && b.contentads) || { urgent: 0 };
     const su = Number(s.urgent) || 0, sw = Number(s.warn) || 0, cu = Number(c.urgent) || 0;
     lastBadges = {
+      ...lastBadges,
       sales: {
         urgent: su, soft: sw,
         urgentTip: 'ยูนิตขาดทุน 2 วันติดขึ้นไป ' + su + ' ยูนิต',
@@ -672,13 +688,15 @@ function closeTopModal(): void {
 }
 
 function closeOverlays(): void {
-  // ปิดทีละชั้น: หน้าต่าง → ของลอย → ลิ้นชัก (กดย้อนกลับครั้งเดียวปิดชิ้นเดียว)
+  // ปิดทีละชั้น: หน้าต่าง → ลิ้นชัก → ของลอย (กดย้อนกลับครั้งเดียวปิดชิ้นเดียว)
   // ยกเว้นของลอยที่อยู่ "ในหน้าต่าง" (ปฏิทินช่องวันที่ในฟอร์ม · DAT-97) ซึ่งอยู่ชั้นบนกว่าหน้าต่าง — ปิดปฏิทินก่อน
   // เดิมกดย้อนกลับตอนปฏิทินเปิด = ฟอร์มหายทั้งใบ (ฟอร์มล็อกไม่ให้ปิดง่าย แต่ปุ่มย้อนกลับยังปิดได้)
   if (floaterIsOpen() && document.querySelector('#modal-root .dp-host .dp-pop')) { closeTopFloater(); return; }
   if (modalOpen()) { closeTopModal(); return; }
-  if (floaterIsOpen()) { closeTopFloater(); return; }
+  // ลิ้นชักเมนูอยู่บนสุดเสมอตอนเปิด — ปิดก่อนของลอยที่อยู่ใต้มัน (ขั้นที่เปิดค้างในหน้าข้อความตอบลูกค้า)
   const app = document.getElementById('app');
+  if (app && app.classList.contains('nav-open') && !wideScreen()) { setNavOpen(false); return; }
+  if (floaterIsOpen()) { closeTopFloater(); return; }
   if (app && app.classList.contains('nav-open')) setNavOpen(false);
 }
 
@@ -941,6 +959,10 @@ const App = {
     document.documentElement.removeAttribute('data-boot-view');   // ชื่อหน้าถูกแล้ว — โชว์หัวเว็บ (ดู page.tsx)
     // สถานะความสดบนหัวเว็บ + ตัวเลขบนแท็บ ยอดขาย / โฆษณา — ยิงตามหลังหน้าแรก ~1.2 วิ
     // เดิมยิงพร้อมกัน 3 คำขอตอนเปิดเว็บ สองตัวนี้ (sync_log 2,500 แถว + ค่าแอด 7 วัน) แย่งฐานกับข้อมูลหน้าแรกที่ผู้ใช้กำลังรอ
+    document.addEventListener('pn:nav-badge', function (e) {
+      const d = (e as CustomEvent).detail || {};
+      if (d.view === 'scripts') setScriptsBadge_(d.count);
+    });
     setTimeout(function () {
       if (syncAllowed_()) {
         serverCall<Bootstrap>('apiBootstrap').then(function (b) {

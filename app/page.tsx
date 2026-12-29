@@ -6,7 +6,7 @@ import { logoMark } from '@/lib/ui/helpers';
 import { FIRST_CALLS } from '@/lib/ui/first-calls';
 import {
   dashboardSkel, salesSkel, adminsSkel, adminperfSkel, umapSkel, contentadsSkel, unitperfSkel,
-  kpiSkel, profitSkel, reportSkel, meSkel, usersSkel, issuelogSkel,
+  kpiSkel, profitSkel, reportSkel, meSkel, usersSkel, issuelogSkel, replyscriptsSkel,
 } from '@/lib/ui/skeletons';
 
 /** โครงร่างรอข้อมูลของแต่ละหน้า — วาดของหน้าแรกมาจาก server เลย (ไม่ต้องรอ JS ~0.3-2 วิ ก่อนเห็นอะไร)
@@ -14,7 +14,7 @@ import {
 const SKEL: Record<string, () => string> = {
   dashboard: dashboardSkel, sales: salesSkel, admins: adminsSkel, adminperf: adminperfSkel, umap: umapSkel,
   contentads: contentadsSkel, unitperf: unitperfSkel, kpi: kpiSkel, profit: profitSkel, report: reportSkel,
-  me: meSkel, users: usersSkel, issuelog: issuelogSkel,
+  me: meSkel, users: usersSkel, issuelog: issuelogSkel, scripts: replyscriptsSkel,
 };
 
 /**
@@ -117,6 +117,9 @@ const NAV_ADMIN: NavItem[] = [
   // ทุกระดับสิทธิ์เห็นเมนูนี้ — ฝ่ายขายเพิ่ม/แก้ได้ ฝ่ายอื่น (CT-FB / Graphic / ADS) เห็นเมนูนี้เมนูเดียวและดูอย่างเดียว
   { view: 'issuelog', icon: ICON_FOR.issuelog, title: 'บันทึกแก้ปัญหา',
     sub: 'ฝ่ายขายจดว่าแต่ละวันเจอปัญหาอะไร แก้ยังไง และประสานงานกับฝ่ายไหน', tip: 'ปัญหาที่เจอ • วิธีแก้ • ประสานงานกับใคร' },
+  // ฝ่ายขายทุกระดับ (รวมระดับแอดมิน) แก้ได้ทุกยูนิต — ฝ่ายอื่นไม่เห็นเมนูนี้
+  { view: 'scripts', icon: ICON_FOR.scripts, title: 'ข้อความตอบลูกค้า',
+    sub: 'ข้อความและรูปที่ใช้ตอบลูกค้าของแต่ละยูนิต แก้ที่นี่ และดูได้ว่าใครแก้อะไรไป', tip: 'Step การตอบ • Bot บิ้ว • ประวัติการแก้' },
 ];
 const NAV_ME: NavItem[] = [
   { view: 'me', icon: ICON_FOR.me, title: 'ผลงานของฉัน',

@@ -117,17 +117,17 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 /** ทุกหน้าที่ CEO เห็น — Head admin / Deputy admin ได้ชุดเดียวกัน */
-const EXEC_VIEWS = ['dashboard', 'sales', 'contentads', 'profit', 'unitperf', 'report', 'admins', 'adminperf', 'kpi', 'umap', 'issuelog'];
+const EXEC_VIEWS = ['dashboard', 'sales', 'contentads', 'profit', 'unitperf', 'report', 'admins', 'adminperf', 'kpi', 'umap', 'issuelog', 'scripts'];
 /** ฝ่ายอื่นที่ดูบันทึกแก้ปัญหาอย่างเดียว */
 const ISSUELOG_ONLY = ['issuelog'];
 
-/** หน้าที่แต่ละ role เปิดได้ — 'me' = หน้าผลงานของฉัน (เฉพาะ role=admin) · 'issuelog' = บันทึกแก้ปัญหา */
+/** หน้าที่แต่ละ role เปิดได้ — 'me' = หน้าผลงานของฉัน (เฉพาะ role=admin) · 'issuelog' = บันทึกแก้ปัญหา · 'scripts' = ข้อความตอบลูกค้า (ฝ่ายขายทุกระดับ) */
 export const ROLE_VIEWS: Record<Role, string[]> = {
   superadmin: [...EXEC_VIEWS, 'users'],
   exec: EXEC_VIEWS,
   head_admin: EXEC_VIEWS,
   deputy_admin: EXEC_VIEWS,
-  admin: ['me', 'issuelog'],
+  admin: ['me', 'issuelog', 'scripts'],
   ct_fb: ISSUELOG_ONLY,
   graphic: ISSUELOG_ONLY,
   ads: ISSUELOG_ONLY,
@@ -143,7 +143,7 @@ export function canView(role: Role | undefined | null, view: string): boolean {
 const EXEC_APIS = [
   'apiBootstrap', 'apiDashboard', 'apiSales', 'apiContentAds', 'apiAdmins', 'apiAdminPerf',
   'apiAdminSettings', 'apiAppSettings', 'apiScoreConfig', 'apiUMap', 'apiMe', 'apiKpi', 'apiAdminCom', 'apiProfit',
-  'apiReport', 'apiPageMedia', 'apiNavBadges', 'apiUnitPerf', 'apiRoasCard', 'apiIssueLog',
+  'apiReport', 'apiPageMedia', 'apiNavBadges', 'apiUnitPerf', 'apiRoasCard', 'apiIssueLog', 'apiReplyScripts',
 ];
 // ฝ่ายอื่นเรียกได้แค่ apiIssueLog — ใครแก้/ลบได้ตัดสินซ้ำใน lib/api/issuelog.ts (ดูอย่างเดียว = เรียกได้แต่ list)
 // ไม่ให้ apiBootstrap: ตัวนั้นคืนรายชื่อเพจทั้งหมด ซึ่งหน้านี้ไม่ใช้ (app-core ข้ามการเรียกให้เองเมื่อไม่มีสิทธิ์)
@@ -154,7 +154,7 @@ const API_BY_ROLE: Record<Role, string[]> = {
   head_admin: EXEC_APIS,
   deputy_admin: EXEC_APIS,
   // แอดมินเห็นเฉพาะของตัวเอง — apiMe คืนข้อมูลที่ scope ด้วย admin_user_id จาก session แล้ว
-  admin: ['apiBootstrap', 'apiMe', 'apiIssueLog'],
+  admin: ['apiBootstrap', 'apiMe', 'apiIssueLog', 'apiReplyScripts'],
   ct_fb: ISSUELOG_APIS,
   graphic: ISSUELOG_APIS,
   ads: ISSUELOG_APIS,
