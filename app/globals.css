@@ -5135,6 +5135,9 @@ input::-ms-clear { display: none; }
 /* จองความสูงคงที่ — วางลิงก์แล้วรูปโหลดเสร็จ ปุ่มบันทึกต้องไม่เลื่อนหนีนิ้ว */
 .sc-pv { display: flex; align-items: center; justify-content: center; min-height: 224px; border-radius: 10px; background: var(--surface-2); }
 .sc-ed .input { width: 100%; }
+.sc-ed .sc-why-l { margin-top: var(--sp-3); }
+.sc-opt { font-weight: 400; color: var(--text-3); }
+.sc-ed .sc-hint b, .sc-meta b, .sc-ev-w b { color: var(--text-2); font-weight: 600; }
 .sc-pv .sc-pic img { width: auto; height: 220px; max-width: 100%; object-fit: contain; }
 .sc-ed-f { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
 .sc-ed-f .sc-sp { flex: 1 1 100%; }   /* มือถือ: เลื่อน/ลบ ลงบรรทัดของตัวเอง */
@@ -5152,6 +5155,11 @@ input::-ms-clear { display: none; }
 .sc-ver .sc-pic { border-radius: 8px; }
 .sc-cmp.sc-pics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sc-inl { margin-top: var(--sp-2); }
+/* เหตุผลที่แก้ */
+.sc-why { display: flex; gap: 6px; margin: 2px 0 var(--sp-2); font-size: var(--fs-3); line-height: 1.6; color: var(--text); }
+.sc-why > .ic { flex: none; margin-top: 5px; color: var(--text-3); }
+.sc-why span { min-width: 0; overflow-wrap: anywhere; }
+.sc-why b { font-weight: 600; color: var(--text-2); }
 .sc-warn { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: 10px; background: var(--amber-soft); color: var(--amber-ink); font-size: var(--fs-3); line-height: 1.6; }
 .sc-warn > .ic { flex: none; margin-top: 4px; }
 .sc-latest { margin-top: var(--sp-1); max-height: 180px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }

@@ -5,7 +5,9 @@
 // ทุกการแก้เขียนประวัติพร้อมกันใน transaction เดียว (ฟังก์ชัน reply_edit ใน db/migrations/2026-12-29-reply-scripts.sql)
 // ⚠️ แก้ที่นี่ไม่ได้เปลี่ยนบอทใน Botcake — ยังต้องมีคนเอาข้อความไปใส่เอง
 //
-// actions: load (ค่าเริ่มต้น) | history | badge | seen | edit
+// เหตุผลที่แก้ (ไม่บังคับ): เก็บใน reply_history.meta.why — ใส่พร้อมการแก้ หรือใส่/แก้ทีหลังได้เฉพาะรายการของตัวเอง (พีสั่ง 29 ธ.ค. 69)
+//
+// actions: load (ค่าเริ่มต้น) | history | badge | seen | edit | why
 import { db } from '@/lib/db';
 import { currentUser, unitsFor, unitSort } from '@/lib/api/issuelog';
 import { fmtDateTimeBkk } from '@/lib/config';
@@ -13,7 +15,7 @@ import { fmtDateTimeBkk } from '@/lib/config';
 type Me = Awaited<ReturnType<typeof currentUser>>;
 
 /** ความยาวสูงสุดของแต่ละช่อง — ต้องตรงกับ MAX_LEN ใน lib/views/replyscripts.ts */
-const MAX_LEN: Record<string, number> = { text: 5000, name: 1000, kw: 3000, ban: 3000, note: 3000, setName: 80 };
+const MAX_LEN: Record<string, number> = { text: 5000, name: 1000, kw: 3000, ban: 3000, note: 3000, setName: 80, why: 300 };
 const FIELD_LABEL: Record<string, string> = { name: 'ชื่อ', kw: 'คีย์เวิร์ด', ban: 'คำที่ห้ามมี', note: 'หมายเหตุ' };
 
 /** pnCode = รหัสให้หน้าเว็บแยกกรณี (conflict = มีคนแก้ตัดหน้า · gone = ถูกลบไปแล้ว) */
@@ -171,14 +173,36 @@ async function history_(p: any, me: Me) {
   return { ...d, rows: (d.rows as any[]).map(withTime_) };
 }
 
+const whyOf_ = (v: unknown): string => clean_(v, MAX_LEN.why, 'เหตุผล').replace(/\s*\n\s*/g, ' ').trim();
+
+/** ใส่/แก้/ลบเหตุผลของประวัติ 1 รายการ — เฉพาะรายการที่คนนี้แก้เอง (ข้อความเดิม/ใหม่ในประวัติแก้ไม่ได้) · meta ช่องอื่น (ขนาดรูป) ต้องอยู่ครบ */
+async function why_(id: number, why: string, me: Me) {
+  const mine = () => db.from('reply_history');
+  const { data, error } = await mine().select('meta').eq('id', id).eq('by_user', me.username).maybeSingle();
+  if (error) throw error;
+  if (!data) err_('ใส่เหตุผลได้เฉพาะรายการที่ตัวเองแก้', 403);
+  const meta = { ...((data as any).meta || {}) };
+  if (why) meta.why = why; else delete meta.why;
+  const { error: upErr } = await mine().update({ meta }).eq('id', id).eq('by_user', me.username);
+  if (upErr) throw upErr;
+  return { ok: true, id, why };
+}
+
 async function edit_(p: any, me: Me) {
+  const why = whyOf_(p.why);   // ตรวจก่อนแก้ — ยาวเกินต้องไม่แก้ไปแล้วครึ่งทาง
   const d = await rpc_('reply_edit', await editParams_(p, me));
   if (d && d.code === 'gone') err_('รายการนี้ถูกลบไปแล้ว', 404, 'gone');
   if (d && d.code === 'conflict') {
     const at = bkk_(d.at).slice(11, 16);
     err_('เพิ่งถูกแก้' + (d.by ? 'โดย ' + d.by : '') + (at ? ' เมื่อ ' + at + ' น.' : ''), 409, 'conflict');
   }
-  return { ...d, ...(d.hist ? { hist: withTime_(d.hist) } : {}) };
+  // การแก้สำเร็จไปแล้ว — เหตุผลเก็บไม่เข้า ห้ามตอบว่าแก้ไม่สำเร็จ (คนจะกดซ้ำ) แค่บอกให้ใส่ใหม่
+  let whyFailed = false;
+  if (why && d.hist) {
+    try { await why_(d.histId, why, me); d.hist.meta = { ...d.hist.meta, why }; }
+    catch (e: any) { whyFailed = true; console.error('[apiReplyScripts] why', e?.code, e?.message); }
+  }
+  return { ...d, ...(d.hist ? { hist: withTime_(d.hist) } : {}), ...(whyFailed ? { whyFailed } : {}) };
 }
 
 export async function apiReplyScripts(p: any): Promise<unknown> {
@@ -193,12 +217,13 @@ export async function apiReplyScripts(p: any): Promise<unknown> {
       case 'badge': return { count: Number(await rpc_('reply_badge', { user: me.username })) || 0 };
       case 'seen': return await rpc_('reply_mark_seen', { user: me.username, id: Math.max(0, Number(params.id) || 0) });
       case 'edit': return await edit_(params, me);
+      case 'why': return await why_(id_(params.id), whyOf_(params.val), me);
       default: err_('ไม่รู้จักคำสั่งนี้');
     }
   } catch (e: any) {
     if (e && e.status) throw e;
     if (isMissing_(e)) return action === 'badge' ? { count: 0 } : { setupNeeded: true };
     console.error('[apiReplyScripts]', action, e?.code, e?.message);
-    err_(action === 'edit' ? 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง' : 'โหลดไม่สำเร็จ ลองใหม่อีกครั้ง', 500);
+    err_(action === 'edit' || action === 'why' ? 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง' : 'โหลดไม่สำเร็จ ลองใหม่อีกครั้ง', 500);
   }
 }

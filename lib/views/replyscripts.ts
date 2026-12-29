@@ -23,7 +23,7 @@ interface Hist {
   id: number; at: string; by: string; mine: boolean; unit: string; kind: Tab; setId: number; setName: string;
   rowId: number | null; rowName: string; itemId: number | null; itemKind: '' | Kind; label: string;
   action: string; before: string | null; after: string | null;
-  meta: { b?: Array<number | null>; a?: Array<number | null> };
+  meta: { b?: Array<number | null>; a?: Array<number | null>; why?: string };   // why = เหตุผลที่แก้
   alive: boolean; itemAlive: boolean; revert: boolean;
 }
 interface UnitOpt { u: string; name: string; fresh: number; empty?: boolean }
@@ -41,6 +41,7 @@ interface Edit {
   field?: Field;
   kind?: Kind;
   v: string; orig: string; rev: number;
+  why?: string;               // แก้เพราะอะไร (ไม่บังคับ)
   warn?: string;              // มีคนแก้ตัดหน้า — โชว์เหนือช่องพิมพ์
   latest?: string;            // ของล่าสุดของคนนั้น
 }
@@ -62,7 +63,7 @@ let editSeq = 0;
 let saving = false;
 
 /** ต้องตรงกับ MAX_LEN ใน lib/api/replyscripts.ts — เซิร์ฟเวอร์ตรวจซ้ำ */
-const MAX_LEN = { text: 5000, name: 1000, kw: 3000, ban: 3000, note: 3000, setName: 80 };
+const MAX_LEN = { text: 5000, name: 1000, kw: 3000, ban: 3000, note: 3000, setName: 80, why: 300 };
 const UNIT_KEY = 'pn-reply-unit';
 const DRAFT_KEY = 'pn-reply-draft';
 const TAB_NAME: Record<Tab, string> = { step: 'Step การตอบ', bot: 'Bot บิ้ว' };
@@ -311,8 +312,12 @@ function editorHtml(o: { label: string; showLabel?: boolean; rows?: number; hint
       ' placeholder="วางลิงก์ที่คัดลอกจาก Google Drive" value="' + esc(e.v) + '">'
     : (o.showLabel ? '<label class="sc-lb" for="sc-in">' + esc(o.label) + '</label>' : '') +
       '<textarea class="input" id="sc-in" rows="' + (o.rows || 4) + '" maxlength="' + o.max + '" aria-describedby="sc-err"' + (o.showLabel ? '' : ' aria-label="' + esc(o.label) + '"') + '>' + esc(e.v) + '</textarea>';
+  const add = e.target === 'newItem' || e.target === 'newRow';
+  const why = '<label class="sc-lb sc-why-l" for="sc-why">' + (add ? 'เพิ่ม' : 'แก้') + 'เพราะอะไร ' + '<span class="sc-opt">(ไม่ใส่ก็ได้)</span>' + '</label>' +
+    '<input class="input" id="sc-why" type="text" autocomplete="off" enterkeyhint="done" maxlength="' + MAX_LEN.why + '" aria-describedby="sc-who" placeholder="เช่น ราคาเปลี่ยน" value="' + esc(e.why || '') + '">' +
+    '<div class="sc-hint" id="sc-who">บันทึกในชื่อ <b>' + esc(data ? data.me.name : '') + '</b></div>';
   const hint = img ? 'รูปต้องเปิดแชร์แบบ “ทุกคนที่มีลิงก์”' : o.hint || '';
-  return '<div class="sc-ed">' + warn + input + '<div id="sc-err" role="alert"></div>' + (hint ? '<div class="sc-hint" id="sc-hint">' + hint + '</div>' : '') +
+  return '<div class="sc-ed">' + warn + input + '<div id="sc-err" role="alert"></div>' + (hint ? '<div class="sc-hint" id="sc-hint">' + hint + '</div>' : '') + why +
     '<div class="sc-ed-f"><button type="button" class="btn primary" data-sc-save>' + icon(ICON_FOR.save, { size: 16 }) + 'บันทึก</button>' +
       '<button type="button" class="btn" data-sc-cancel>ยกเลิก</button>' + (o.move || o.del ? '<span class="sc-sp"></span>' : '') +
       (o.move ? '<button type="button" class="sc-ib" data-sc-move="-1" aria-label="เลื่อนขึ้น" title="เลื่อนขึ้น">' + icon('arrow-up', { size: 16 }) + '</button>' +
@@ -341,8 +346,8 @@ function msgHtml(x: Item, label: string): string {
         : '<a class="sc-ib" href="' + esc(driveUrl(x.v)) + '" target="_blank" rel="noopener noreferrer" aria-label="เปิด' + label + 'ใน Google Drive" title="เปิดใน Google Drive">' + icon(ICON_FOR.open, { size: 16 }) + '</a>') +
       '<button type="button" class="sc-ib" data-sc-edit="' + x.id + '" aria-label="แก้' + label + '" title="แก้">' + icon(ICON_FOR.edit, { size: 16 }) + '</button></span>') +
     (x.k === 't' ? '<div class="sc-bub" data-sc-edit="' + x.id + '">' + esc(x.v) + '</div>' : picHtml(x.v, [x.w, x.h])) +
-    (h ? '<div class="sc-meta"><span>' + (h.action === 'add' ? 'เพิ่ม ' : 'แก้ ') + day(h.at) + ' ' + clock(h.at) + ' โดย ' + esc(h.by) + '</span>' +
-      (canDiff ? '<button type="button" class="sc-link" data-sc-open="' + x.id + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + (open ? 'ซ่อนของเดิม' : 'ดูของเดิม') + '</button>' : '') + '</div>' +
+    (h ? '<div class="sc-meta"><span>' + (h.action === 'add' ? 'เพิ่ม ' : 'แก้ ') + day(h.at) + ' ' + clock(h.at) + ' โดย <b>' + esc(h.by) + '</b></span>' +
+      (canDiff ? '<button type="button" class="sc-link" data-sc-open="' + x.id + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + (open ? 'ซ่อนของเดิม' : 'ดูของเดิม') + '</button>' : '') + '</div>' + whyHtml(h) +
       (open ? '<div class="sc-inl">' + cmpHtml(h) + '</div>' : '') : '') + '</div>';
 }
 
@@ -408,12 +413,18 @@ function threadHtml(): string {
     '</div></div>';
 }
 
+function whyHtml(h: Hist): string {
+  return h.meta && h.meta.why ? '<div class="sc-why">' + icon('message-square', { size: 14 }) + '<span><b>เหตุผล:</b> ' + esc(h.meta.why) + '</span></div>' : '';
+}
+
 function histActionsHtml(h: Hist, big: boolean): string {
   const c = big ? 'btn-mini' : 'sc-link';
   const what = h.itemAlive ? (h.itemKind === 'i' ? 'รูปนี้' : 'ข้อความนี้') : h.kind === 'bot' ? 'คำถามนี้' : 'ขั้นนี้';
   return ((h.itemAlive || (big && h.alive)) ? '<button type="button" class="' + c + '" data-sc-goto="' + h.id + '">' + icon('arrow-right', { size: 14 }) + 'ไปที่' + what + '</button>' : '') +
     (h.revert ? '<button type="button" class="' + c + '" data-sc-revert="' + h.id + '">' + icon(ICON_FOR.undo, { size: 14 }) +
-      (/add$/.test(h.action) ? 'เอาที่เพิ่มออก' : /del$/.test(h.action) ? 'เอากลับมา' : 'กลับไปใช้ของเดิม') + '</button>' : '');
+      (/add$/.test(h.action) ? 'เอาที่เพิ่มออก' : /del$/.test(h.action) ? 'เอากลับมา' : 'กลับไปใช้ของเดิม') + '</button>' : '') +
+    // ย้ายลำดับ/ย้อนกลับ เป็นปุ่มกดครั้งเดียวจบ ไม่มีช่องให้พิมพ์ก่อน — ใส่เหตุผลตามหลังได้ที่นี่ (เฉพาะของตัวเอง)
+    (h.mine ? '<button type="button" class="' + c + '" data-sc-why="' + h.id + '">' + icon(h.meta && h.meta.why ? ICON_FOR.edit : ICON_FOR.add, { size: 14 }) + (h.meta && h.meta.why ? 'แก้เหตุผล' : 'ใส่เหตุผล') + '</button>' : '');
 }
 
 function sideHtml(): string {
@@ -423,8 +434,8 @@ function sideHtml(): string {
   const hs = data.hist.filter((h) => h.rowId === r.id);
   return '<div class="card sc-side"><div class="sc-side-h">' + icon('history', { size: 18 }) + '<h3>ประวัติของ' + word + '</h3></div>' +
     (hs.length ? hs.slice(0, 20).map((h) => '<div class="sc-ev"><div class="sc-ev-h"><b>' + kindLabel(h) + (h.label ? ' · ' + esc(h.label) : '') + '</b>' +
-        (isFresh(h) ? '<span class="sc-tag">ใหม่</span>' : '') + '<span class="sc-ev-w">' + day(h.at) + ' ' + clock(h.at) + ' โดย ' + esc(h.by) + '</span></div>' +
-        cmpHtml(h) + '<div class="sc-ev-f">' + histActionsHtml(h, false) + '</div></div>').join('') +
+        (isFresh(h) ? '<span class="sc-tag">ใหม่</span>' : '') + '<span class="sc-ev-w">' + day(h.at) + ' ' + clock(h.at) + ' โดย <b>' + esc(h.by) + '</b></span></div>' +
+        whyHtml(h) + cmpHtml(h) + '<div class="sc-ev-f">' + histActionsHtml(h, false) + '</div></div>').join('') +
         (hs.length > 20 || data.hist.length >= 100 ? '<div class="sc-none">ที่เก่ากว่านี้ดูได้ในแท็บ “ประวัติการแก้”</div>' : '')
       : '<div class="sc-none">ยังไม่มีใครแก้' + word + ' ตั้งแต่ย้ายมาจากชีต</div>') + '</div>';
 }
@@ -460,7 +471,7 @@ function histTabHtml(d: Data): string {
     out += '<article class="card sc-hc' + (isFresh(h) ? ' is-new' : '') + '"><div class="sc-hc-h"><span class="sc-hc-u">' + esc(h.unit) + '</span>' +
       '<span class="badge ' + kindTone(h) + '">' + kindLabel(h) + '</span><span class="sc-hc-p">' + path.join(' › ') + '</span>' +
       (isFresh(h) ? '<span class="sc-tag">ใหม่</span>' : '') + '<span class="sc-hc-w">' + clock(h.at) + ' โดย <b>' + esc(h.by) + '</b></span></div>' +
-      cmpHtml(h) + '<div class="sc-hc-f">' + histActionsHtml(h, true) + '</div></article>';
+      whyHtml(h) + cmpHtml(h) + '<div class="sc-hc-f">' + histActionsHtml(h, true) + '</div></article>';
   });
   return out + '</div>' + (HT.more ? '<div class="sc-more"><button type="button" class="btn" data-sc-hmore>' + icon(ICON_FOR.expand, { size: 16 }) + 'ดูที่เก่ากว่านี้</button></div>' : '');
 }
@@ -575,10 +586,10 @@ function ensureEdit(): void {
   if (!e || !data || e.target === 'newRow') return;
   const row = data.sets.reduce<Row[]>((a, x) => a.concat(x.rows), []).filter((r) => r.id === e.rowId)[0];
   if (row && (e.target !== 'item' || row.it.some((x) => x.id === e.id))) return;
-  const lost = dirty() ? e.v : '';
+  const lost = typed() ? e.v : '';
   S.edit = null;
   if (lost && row) {
-    S.edit = { target: 'newItem', id: 0, rowId: row.id, kind: e.kind, v: lost, orig: '', rev: 0, warn: 'จุดนี้เพิ่งถูกลบไป กดบันทึกถ้าจะเพิ่มกลับเข้าไปท้ายขั้น' };
+    S.edit = { target: 'newItem', id: 0, rowId: row.id, kind: e.kind, v: lost, orig: '', rev: 0, why: e.why, warn: 'จุดนี้เพิ่งถูกลบไป กดบันทึกถ้าจะเพิ่มกลับเข้าไปท้ายขั้น' };
   } else {
     toast('ส่วนที่กำลังแก้เพิ่งถูกลบไป', 'error', lost.trim() ? { action: { label: 'คัดลอกที่พิมพ์ไว้', fn: () => copyText(lost, 'คัดลอกแล้ว', 'คัดลอกข้อความ') }, ms: 20_000 } : undefined);
   }
@@ -658,7 +669,10 @@ async function loadHist(more?: boolean, keep?: boolean): Promise<void> {
 
 /* ---------------- แก้ / บันทึก ---------------- */
 
-const dirty = (): boolean => !!S.edit && S.edit.v.trim() !== S.edit.orig.trim();
+/** ข้อความ/ลิงก์ถูกพิมพ์แก้แล้ว */
+const typed = (): boolean => !!S.edit && S.edit.v.trim() !== S.edit.orig.trim();
+/** มีอะไรที่พิมพ์ไว้แล้วจะหายถ้าออกไป (รวมช่องเหตุผล) */
+const dirty = (): boolean => typed() || !!S.edit && !!(S.edit.why || '').trim();
 
 /** กำลังจะไปที่อื่นทั้งที่พิมพ์ค้าง — ถามก่อนทิ้ง · คืน true = ไปได้ */
 async function leaveEdit(): Promise<boolean> {
@@ -725,6 +739,7 @@ function probeImage(id: string): Promise<{ w: number; h: number } | null> {
 }
 
 function undoOf(res: any, msg: string): void {
+  if (res && res.whyFailed) msg += ' แต่เหตุผลไม่เข้า ใส่ใหม่ได้ในประวัติ';
   if (!res || !res.histId || res.noop) { toast(msg, 'ok'); return; }
   undoToast(msg, () => { revert(res.histId, true); }, 7000);
 }
@@ -742,7 +757,10 @@ async function save(btn: HTMLElement | null): Promise<void> {
   if (e.target === 'newRow' && S.tab === 'bot' && !v.trim()) { setErr('ใส่คำถามจากลูกค้าก่อน'); return; }
   // ล็อกช่องระหว่างบันทึก — ตัวอักษรที่พิมพ์ต่อระหว่างรอจะไม่ได้ถูกส่งไปด้วย
   const inp = host && (host.querySelector('#sc-in') as HTMLTextAreaElement | null);
+  const whyIn = host && (host.querySelector('#sc-why') as HTMLInputElement | null);
+  const why = (e.why || '').trim();
   if (inp) inp.readOnly = true;
+  if (whyIn) whyIn.readOnly = true;
   saving = true;
   let fail: { x: unknown } | null = null;
   try {
@@ -751,7 +769,7 @@ async function save(btn: HTMLElement | null): Promise<void> {
         dim = await probeImage(id);
         if (!dim) throw { message: 'เปิดรูปนี้ไม่ได้ ตรวจว่าไฟล์เป็นรูป และเปิดแชร์แบบ “ทุกคนที่มีลิงก์” แล้ว' };
       }
-      const val = img ? { itemKind: 'i', val: id, w: dim!.w, h: dim!.h } : { val: v };
+      const val = { ...(img ? { itemKind: 'i', val: id, w: dim!.w, h: dim!.h } : { val: v }), why };
       let res: any;
       let msg = 'บันทึกแล้ว ของเดิมเก็บไว้ในประวัติ';
       let focus = '';
@@ -766,12 +784,13 @@ async function save(btn: HTMLElement | null): Promise<void> {
       }
       if (S.edit === e) S.edit = null;
       render(focus);
-      if (res.noop) return;
+      if (res.noop) { if (why) toast('ข้อความเหมือนเดิม จึงไม่มีรายการแก้ให้ใส่เหตุผล', 'info'); return; }
       undoOf(res, msg);
     });
   } catch (x) { fail = { x }; } finally {
     saving = false;
     if (inp) inp.readOnly = false;
+    if (whyIn) whyIn.readOnly = false;
   }
   if (!fail || S.edit !== e) return;
   const { msg, code } = errInfo(fail.x, 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง');
@@ -839,7 +858,7 @@ async function removeCurrent(btn: HTMLElement): Promise<void> {
     const a = rows(), i = curIdx();
     const next = a[i + 1] || a[i - 1];
     await run(btn, 'กำลังลบ…', async () => {
-      const res = await send({ op: 'row_delete', id: r.id });
+      const res = await send({ op: 'row_delete', id: r.id, why: e.why });
       S.edit = null;   // ปิดช่องแก้ก่อนโหลดใหม่ ไม่งั้นหน้าจะเตือนว่าคนอื่นลบขั้นที่กำลังแก้
       if (next) S.row[S.tab as Tab] = next.id;
       await load({ silent: true, keepEdit: true });
@@ -850,13 +869,13 @@ async function removeCurrent(btn: HTMLElement): Promise<void> {
     });
     return;
   }
-  if (dirty()) {
+  if (typed()) {
     const what = e.kind === 'i' ? 'รูป' : 'ข้อความ';
     const ok = await confirmDialog({ title: 'ลบ' + what + 'นี้ไหม', body: 'ที่พิมพ์แก้ไว้ยังไม่ได้บันทึก จะหายไปด้วย', confirmText: 'ลบ' + what, danger: true });
     if (!ok || S.edit !== e) return;
   }
   await run(btn, 'กำลังลบ…', async () => {
-    const res = await send({ op: 'item_delete', id: e.id, rev: e.rev });
+    const res = await send({ op: 'item_delete', id: e.id, rev: e.rev, why: e.why });
     S.edit = null;
     render();
     undoOf(res, (e.kind === 'i' ? 'ลบรูป' : 'ลบข้อความ') + 'แล้ว ของเดิมเก็บไว้ในประวัติ');
@@ -880,10 +899,41 @@ async function run(btn: HTMLElement, busy: string, fn: () => Promise<void>): Pro
   try { await withBusy(btn, busy, fn); } catch (x) {
     const { msg, code } = errInfo(x, 'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง');
     const e = S.edit;
-    if (code && e && dirty()) { await recover(e, code, msg); return; }   // พิมพ์ค้างอยู่ — ห้ามทิ้ง
+    if (code && e && typed()) { await recover(e, code, msg); return; }   // พิมพ์ค้างอยู่ — ห้ามทิ้ง
     toast(code === 'conflict' ? 'จุดนี้' + msg + ' ดูของล่าสุดก่อนแล้วลองอีกครั้ง' : msg, 'error');
     if (code) { S.edit = null; await load({ silent: true }); render(); }
   }
+}
+
+/* ---- เหตุผลที่แก้ (ใส่ตามหลัง) ---- */
+
+function openWhyForm(h: Hist): void {
+  const old = (h.meta && h.meta.why) || '';
+  openModal('<div class="modal-head"><h3>' + (old ? 'แก้เหตุผล' : 'ใส่เหตุผล') + '</h3>' + modalCloseBtn() + '</div>' +
+    '<div class="card-sub">' + esc([h.unit, h.rowName, kindLabel(h) + (h.label ? ' ' + h.label : '')].filter(Boolean).join(' · ')) + '</div>' +
+    '<label class="adm-field"><span>แก้เพราะอะไร</span><input class="input" id="sc-why-in" maxlength="' + MAX_LEN.why + '" autocomplete="off" enterkeyhint="done" data-autofocus placeholder="เช่น ราคาเปลี่ยน" value="' + esc(old) + '"></label>' +
+    '<div class="sc-err-slot" id="sc-why-err" role="alert"></div><div class="modal-actions"><button type="button" class="btn modal-close">ยกเลิก</button>' +
+    '<button type="button" class="btn primary" id="sc-why-save">' + icon(ICON_FOR.save, { size: 16 }) + 'บันทึก</button></div>', { lockClose: true });
+  const inp = document.getElementById('sc-why-in') as HTMLInputElement, btn = document.getElementById('sc-why-save') as HTMLElement;
+  const go = async (): Promise<void> => {
+    const v = inp.value.trim();
+    if (v === old) { closeModal(); return; }
+    try {
+      const r = await withBusy(btn, 'กำลังบันทึก…', () => serverCall<{ why: string }>('apiReplyScripts', { action: 'why', id: h.id, val: v }));
+      const put = (x: Hist): Hist => (x.id === h.id ? { ...x, meta: { ...x.meta, why: r.why } } : x);
+      editSeq++;   // ผลโหลดที่ขอไว้ก่อนหน้านี้ยังไม่มีเหตุผลนี้
+      if (data) data.hist = data.hist.map(put);
+      HT.rows = HT.rows.map(put);
+      closeModal();
+      render('[data-sc-why="' + h.id + '"]');
+      toast(r.why ? 'บันทึกเหตุผลแล้ว' : 'เอาเหตุผลออกแล้ว', 'ok');
+    } catch (e) {
+      const el = document.getElementById('sc-why-err');
+      if (el) el.innerHTML = '<div class="sc-err">' + icon('circle-alert', { size: 14 }) + '<span>' + esc(errInfo(e, 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง').msg) + '</span></div>';
+    }
+  };
+  btn.addEventListener('click', go);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
 }
 
 /* ---- ชุดข้อความ ---- */
@@ -895,6 +945,7 @@ function openSetForm(edit: boolean): void {
     '<div class="card-sub">' + esc(S.unit) + ' · ' + TAB_NAME[t] + '</div>' +
     '<label class="adm-field"><span>ชื่อชุด</span><input class="input" id="sc-set-name" maxlength="' + MAX_LEN.setName + '" autocomplete="off" data-autofocus placeholder="เช่น CN หรือชื่อเพจ" value="' + esc(edit && s ? s.name : '') + '"></label>' +
     (!edit && s ? '<label class="adm-field sc-set-from"><span>เริ่มจาก</span><select class="input" id="sc-set-from"><option value="' + s.id + '">คัดลอกจากชุด “' + esc(s.name) + '”</option><option value="">ชุดเปล่า</option></select></label>' : '') +
+    '<label class="adm-field sc-set-from"><span>' + (edit ? 'แก้' : 'เพิ่ม') + 'เพราะอะไร (ไม่ใส่ก็ได้)</span><input class="input" id="sc-set-why" maxlength="' + MAX_LEN.why + '" autocomplete="off" placeholder="เช่น แยกตามเพจ"></label>' +
     '<div class="sc-err-slot" id="sc-set-err" role="alert"></div><div class="modal-actions">' +
     (edit ? '<button type="button" class="btn danger sc-set-del" id="sc-set-del">' + icon(ICON_FOR.delete, { size: 16 }) + 'ลบชุดนี้</button>' : '') +
     '<button type="button" class="btn modal-close">ยกเลิก</button><button type="button" class="btn primary" id="sc-set-save">' + icon(ICON_FOR.save, { size: 16 }) + 'บันทึก</button></div>', { lockClose: true });
@@ -903,7 +954,8 @@ function openSetForm(edit: boolean): void {
   const bad = (m: string): void => { const el = document.getElementById('sc-set-err'); if (el) el.innerHTML = m ? '<div class="sc-err">' + icon('circle-alert', { size: 14 }) + '<span>' + esc(m) + '</span></div>' : ''; };
   const go = async (btn: HTMLElement, busy: string, p: Record<string, unknown>, msg: string): Promise<void> => {
     try {
-      const res = await withBusy(btn, busy, () => send(p, true));
+      const why = (document.getElementById('sc-set-why') as HTMLInputElement | null)?.value.trim() || '';
+      const res = await withBusy(btn, busy, () => send({ ...p, why }, true));
       closeModal();
       if (p.op === 'set_add') { S.set[t] = res.setId; S.row[t] = 0; S.detail = false; }
       settle(); render('[data-sc-setadd]');
@@ -1015,6 +1067,8 @@ function bindOnce(c: HTMLElement): void {
     }
     if ((b = hit('revert'))) { const h = data.hist.concat(HT.rows).filter((x) => x.id === Number(val(b as HTMLElement, 'revert')))[0]; if (h) run(b, 'กำลังย้อน…', () => revert(h.id)); return; }
 
+    if ((b = hit('why'))) { const h = data.hist.concat(HT.rows).filter((x) => x.id === Number(val(b as HTMLElement, 'why')))[0]; if (h) openWhyForm(h); return; }
+
     // ตั้งแต่ตรงนี้ลงไป = ไปที่อื่น — พิมพ์ค้างอยู่ต้องถามก่อน
     const nav = hit('tab') || hit('set') || hit('row') || hit('step') || hit('back') || hit('addrow') || hit('setadd') || hit('setedit') || hit('gonew') || hit('goto') || hit('seen');
     if (nav && !hit('back') && !hit('seen') && !(await leaveEdit())) return;
@@ -1081,6 +1135,7 @@ function bindOnce(c: HTMLElement): void {
     const t = ev.target as HTMLInputElement | null;
     if (!t) return;
     if (t.id === 'sc-q') { S.q = t.value; const box = c.querySelector('#sc-rows'); if (box) box.innerHTML = listRowsHtml(); return; }
+    if (t.id === 'sc-why' && S.edit) { S.edit.why = t.value; keepDraft(); return; }
     if (t.id === 'sc-in' && S.edit) {
       S.edit.v = t.value;
       growInput(t);
@@ -1098,8 +1153,9 @@ function bindOnce(c: HTMLElement): void {
   }, true);
 
   c.addEventListener('keydown', (ev) => {
-    if (!S.edit || (ev.target as HTMLElement).id !== 'sc-in') return;
-    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); save(c.querySelector('[data-sc-save]')); }
+    const id = (ev.target as HTMLElement).id;
+    if (!S.edit || (id !== 'sc-in' && id !== 'sc-why')) return;
+    if (ev.key === 'Enter' && !ev.isComposing && (ev.ctrlKey || ev.metaKey || id === 'sc-why')) { ev.preventDefault(); save(c.querySelector('[data-sc-save]')); }
     if (ev.key === 'Escape') { ev.preventDefault(); const b = c.querySelector('[data-sc-cancel]') as HTMLElement | null; if (b) b.click(); }
   });
 
